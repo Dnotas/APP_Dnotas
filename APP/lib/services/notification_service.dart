@@ -27,26 +27,15 @@ class NotificationService {
       return;
     }
     
-    // Inicializar Firebase apenas em dispositivos reais
+    // Usar Firebase já inicializado
     try {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      ).timeout(const Duration(seconds: 3));
-      print('✅ Firebase inicializado');
-      
+      // Firebase já foi inicializado no main.dart
       _firebaseMessaging = FirebaseMessaging.instance;
       await _initializeFCM();
-      print('✅ FCM inicializado');
+      print('✅ FCM inicializado usando Firebase existente');
     } catch (e) {
-      if (e.toString().contains('duplicate-app')) {
-        print('⚠️ Firebase já inicializado, usando instância existente');
-        _firebaseMessaging = FirebaseMessaging.instance;
-        await _initializeFCM();
-        print('✅ FCM inicializado');
-      } else {
-        print('❌ Erro ao inicializar Firebase: $e');
-        return;
-      }
+      print('❌ Erro ao inicializar FCM: $e');
+      return;
     }
 
     const AndroidInitializationSettings initializationSettingsAndroid =

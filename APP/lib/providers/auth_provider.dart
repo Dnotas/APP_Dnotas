@@ -44,14 +44,24 @@ class AuthProvider with ChangeNotifier {
 
   Future<void> _initialize() async {
     try {
+      print('🔄 Inicializando AuthProvider...');
+      
+      // Aguardar um pouco para garantir que Supabase foi inicializado
+      await Future.delayed(const Duration(milliseconds: 100));
+      
       // Verificar se há um usuário logado
       if (SupabaseService.isAuthenticated) {
         _currentUser = await SupabaseService.getCurrentUserData();
+        print('✅ Usuário recuperado: ${_currentUser?.nomeEmpresa}');
+      } else {
+        print('ℹ️ Nenhum usuário logado');
       }
     } catch (e) {
+      print('❌ Erro ao inicializar AuthProvider: $e');
       _errorMessage = 'Erro ao inicializar: ${e.toString()}';
     } finally {
       _isLoading = false;
+      print('✅ AuthProvider inicializado (loading: $_isLoading)');
       notifyListeners();
     }
   }

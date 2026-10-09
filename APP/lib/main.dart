@@ -15,8 +15,20 @@ import 'firebase_options.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Inicializar apenas Supabase (rápido)
-  await SupabaseService.initialize();
+  try {
+    // Inicializar Firebase primeiro
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    
+    // Inicializar Supabase
+    await SupabaseService.initialize();
+    
+    print('✅ Inicialização completa');
+  } catch (e) {
+    print('❌ Erro na inicialização: $e');
+    // Continue mesmo com erros de inicialização
+  }
   
   runApp(const DNotasApp());
 }
@@ -84,23 +96,49 @@ class DNotasApp extends StatelessWidget {
 
 Future<void> _initializeApp() async {
   try {
-    // Inicializar notificações em background (não bloqueia UI)
-    await Future.wait([
-      NotificationService.initialize().timeout(
-        const Duration(seconds: 3),
+    print('🚀 Iniciando serviços secundários...');
+    
+    // Aguardar um pouco para garantir que o Firebase foi totalmente inicializado
+    await Future.delayed(const Duration(milliseconds: 500));
+    
+    // Inicializar serviços de forma mais robusta e independente
+    final futures = <Future>[];
+    
+    // NotificationService
+    futures.add(
+      NotificationService.initialize().catchError((e) {
+        print('⚠️ Erro na inicialização de notificações: $e');
+        return null;
+      }).timeout(
+        const Duration(seconds: 10),
         onTimeout: () {
-          print('Timeout na inicialização de notificações - continuando sem elas');
+          print('⏰ Timeout na inicialização de notificações - continuando sem elas');
+          return null;
         },
-      ),
-      BoletoNotificationService.initialize().timeout(
-        const Duration(seconds: 2),
+      )
+    );
+    
+    // BoletoNotificationService
+    futures.add(
+      BoletoNotificationService.initialize().catchError((e) {
+        print('⚠️ Erro na inicialização de notificações de boletos: $e');
+        return null;
+      }).timeout(
+        const Duration(seconds: 5),
         onTimeout: () {
-          print('Timeout na inicialização de notificações de boletos - continuando sem elas');
+          print('⏰ Timeout na inicialização de notificações de boletos - continuando sem elas');
+          return null;
         },
-      ),
-    ]);
+      )
+    );
+    
+    // Executar todas as inicializações em paralelo
+    await Future.wait(futures);
+    
+    print('✅ Serviços secundários inicializados');
   } catch (e) {
-    print('Erro na inicialização: $e');
+    print('❌ Erro geral na inicialização de serviços: $e');
+    // App continua funcionando mesmo com erros de inicialização
   }
 }
 

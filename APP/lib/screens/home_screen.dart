@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../utils/app_theme.dart';
 import '../widgets/filial_selector.dart';
+import '../mixins/update_checker_mixin.dart';
+import '../services/update_debug_service.dart';
 import 'reports_screen.dart';
 import 'chat_screen.dart';
 import 'boletos_screen.dart';
@@ -14,7 +16,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
   int _currentIndex = 2; // Inicializar com Reports como tela padrão
   
   final List<Widget> _screens = [
@@ -159,7 +161,12 @@ class SettingsScreen extends StatelessWidget {
             subtitle: Text(authProvider.currentUser?.email ?? ''),
             trailing: const Icon(Icons.arrow_forward_ios),
             onTap: () {
-              // TODO: Implementar tela de perfil
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Funcionalidade em desenvolvimento'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
             },
           ),
         ),
@@ -170,7 +177,12 @@ class SettingsScreen extends StatelessWidget {
             title: const Text('Notificações'),
             trailing: const Icon(Icons.arrow_forward_ios),
             onTap: () {
-              // TODO: Implementar configurações de notificação
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Configurações de notificação em desenvolvimento'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
             },
           ),
         ),
@@ -181,7 +193,12 @@ class SettingsScreen extends StatelessWidget {
             title: const Text('Ajuda'),
             trailing: const Icon(Icons.arrow_forward_ios),
             onTap: () {
-              // TODO: Implementar ajuda
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Seção de ajuda em desenvolvimento'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
             },
           ),
         ),
@@ -192,7 +209,80 @@ class SettingsScreen extends StatelessWidget {
             title: const Text('Sobre'),
             trailing: const Icon(Icons.arrow_forward_ios),
             onTap: () {
-              // TODO: Implementar sobre
+              showDialog(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Sobre o App'),
+                  content: const Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('DNOTAS App'),
+                      Text('Versão: 3.0.0'),
+                      SizedBox(height: 8),
+                      Text('Desenvolvido para facilitar a comunicação entre a empresa e seus clientes.'),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Fechar'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.system_update),
+            title: const Text('Verificar Atualizações'),
+            subtitle: const Text('Versão atual: 3.0.0'),
+            trailing: const Icon(Icons.arrow_forward_ios),
+            onTap: () async {
+              // Debug: Executar debug completo do sistema de atualização
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Executando debug do sistema de atualização...'),
+                  duration: Duration(seconds: 3),
+                ),
+              );
+              
+              final debugService = UpdateDebugService();
+              final result = await debugService.debugUpdateSystem();
+              
+              if (context.mounted) {
+                // Mostrar resultado do debug
+                final hasUpdate = result['has_update'] ?? false;
+                final success = result['success'] ?? false;
+                
+                String message;
+                if (!success) {
+                  message = 'Erro no debug: ${result['error']}';
+                } else if (hasUpdate) {
+                  message = 'Atualização disponível! Versão: ${result['remote_version_name']}';
+                } else {
+                  message = 'Nenhuma atualização disponível. App está atualizado.';
+                }
+                
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(message),
+                    duration: const Duration(seconds: 5),
+                    backgroundColor: hasUpdate ? Colors.orange : Colors.green,
+                  ),
+                );
+                
+                // Se tem atualização, forçar verificação normal também
+                if (hasUpdate) {
+                  final homeState = context.findAncestorStateOfType<_HomeScreenState>();
+                  if (homeState != null) {
+                    await homeState.forceCheckForUpdates();
+                  }
+                }
+              }
             },
           ),
         ),
