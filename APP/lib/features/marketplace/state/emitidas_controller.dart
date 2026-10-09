@@ -15,18 +15,37 @@ class EmitidasController extends ChangeNotifier {
   int dias = 15;
   int? destaque;
   String? mensagemErro;
+  int _geracao = 0;
+  bool _descartado = false;
+
+  @override
+  void dispose() {
+    _descartado = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (_descartado) return;
+    super.notifyListeners();
+  }
 
   Future<void> carregar() async {
+    final g = ++_geracao;
     estado = CargaEstado.carregando;
     mensagemErro = null;
     notifyListeners();
     try {
-      notas = await repo.emitidas(cnpj, dias: dias);
+      final novas = await repo.emitidas(cnpj, dias: dias);
+      if (g != _geracao) return;
+      notas = novas;
       estado = notas.isEmpty ? CargaEstado.vazio : CargaEstado.pronto;
     } on NfeMarketException catch (e) {
+      if (g != _geracao) return;
       estado = e.tipo == NfeMarketErro.indisponivel ? CargaEstado.indisponivel : CargaEstado.erro;
       mensagemErro = e.mensagem;
     } catch (e) {
+      if (g != _geracao) return;
       estado = CargaEstado.erro;
       mensagemErro = mensagemDe(e);
     }

@@ -50,6 +50,26 @@ class _SlowRepo extends FakeRepo {
   }
 }
 
+class _GateRepo extends FakeRepo {
+  final pend = <int, Completer<PaginaPedidos>>{}; // chave: dias*100+pagina
+  final emit = <int, Completer<List<NotaEmitida>>>{};
+  Completer<void>? loteGate;
+  Completer<void>? dec;
+  @override
+  Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30}) =>
+      (pend[dias * 100 + pagina] = Completer()).future;
+  @override
+  Future<List<NotaEmitida>> emitidas(String cnpj, {int dias = 15}) => (emit[dias] = Completer()).future;
+  @override
+  Future<void> aprovarLote(String cnpj, List<Pedido> pedidos) => loteGate!.future;
+  @override
+  Future<void> decidir(String cnpj, Pedido p, {required bool aprovar}) => dec!.future;
+}
+
+NotaEmitida nt(int id) => NotaEmitida.fromJson({'ID': id, 'NNF': '$id', 'VNF': 1, 'MARKETPLACE': 'SHOPEE'});
+PaginaPedidos pg(List<String> ids, {int? total}) =>
+    PaginaPedidos(total: total ?? ids.length, pedidos: ids.map(ped).toList(), erros: []);
+
 void main() {
   test('carrega, pagina e sabe se tem mais', () async {
     final r = FakeRepo()..paginas = [
@@ -156,5 +176,97 @@ void main() {
     expect(c.pedidos.map((p) => p.id), ['1']);
     expect(c.total, 1);
     expect(c.estado, CargaEstado.pronto);
+  });
+
+  test('pendentes: resposta antiga de mudarDias é descartada', () async {
+    final r = _GateRepo();
+    final c = PendentesController(r, '1');
+    final f7 = c.mudarDias(7);
+    final f90 = c.mudarDias(90);
+    r.pend[9001]!.complete(pg(['90']));
+    await f90;
+    r.pend[701]!.complete(pg(['7']));
+    await f7;
+    expect(c.pedidos.map((p) => p.id), ['90']);
+    expect(c.dias, 90);
+  });
+
+  test('emitidas: resposta antiga de mudarDias é descartada', () async {
+    final r = _GateRepo();
+    final c = EmitidasController(r, '1');
+    final f7 = c.mudarDias(7);
+    final f90 = c.mudarDias(90);
+    r.emit[90]!.complete([nt(90)]);
+    await f90;
+    r.emit[7]!.complete([nt(7)]);
+    await f7;
+    expect(c.notas.map((n) => n.id), [90]);
+  });
+
+  test('carregarMais em voo e depois carregar: página antiga não é anexada', () async {
+    final r = _GateRepo();
+    final c = PendentesController(r, '1');
+    var f = c.carregar();
+    r.pend[3001]!.complete(pg(['1'], total: 3));
+    await f;
+    final fm = c.carregarMais();
+    expect(c.carregandoMais, isTrue);
+    final fc = c.carregar();
+    expect(c.carregandoMais, isFalse);
+    r.pend[3001]!.complete(pg(['9'], total: 3));
+    await fc;
+    r.pend[3002]!.complete(pg(['2'], total: 3));
+    await fm;
+    expect(c.pedidos.map((p) => p.id), ['9']);
+    expect(c.carregandoMais, isFalse);
+  });
+
+  test('dispose durante carregar não lança', () async {
+    final r = _GateRepo();
+    final c = PendentesController(r, '1');
+    final f = c.carregar();
+    c.dispose();
+    r.pend[3001]!.complete(pg(['1']));
+    await f;
+    final e = EmitidasController(r, '1');
+    final fe = e.carregar();
+    e.dispose();
+    r.emit[15]!.complete([nt(1)]);
+    await fe;
+  });
+
+  test('lote usa seleção capturada; seleção feita durante a chamada permanece', () async {
+    final r = _GateRepo()..loteGate = Completer();
+    final c = PendentesController(r, '1');
+    final f = c.carregar();
+    r.pend[3001]!.complete(pg(['1', '2', '3']));
+    await f;
+    c.alternarSelecao(c.pedidos[0]);
+    final fl = c.aprovarSelecionados();
+    expect(c.aprovandoLote, isTrue);
+    expect(await c.aprovarSelecionados(), isNull); // reentrada ignorada
+    c.alternarSelecao(c.pedidos[1]); // '2' durante a chamada
+    r.loteGate!.complete();
+    expect(await fl, isNull);
+    expect(c.aprovandoLote, isFalse);
+    expect(c.pedidos.map((p) => p.id), ['2', '3']);
+    expect(c.total, 2);
+    expect(c.selecionados, {c.pedidos[0].chave});
+  });
+
+  test('rollback de decidir é ignorado após recarga', () async {
+    final r = _GateRepo()..dec = Completer();
+    final c = PendentesController(r, '1');
+    var f = c.carregar();
+    r.pend[3001]!.complete(pg(['1', '2']));
+    await f;
+    final fd = c.decidir(c.pedidos[0], aprovar: true);
+    f = c.carregar();
+    r.pend[3001]!.complete(pg(['2', '5']));
+    await f;
+    r.dec!.completeError(NfeMarketException.de(NfeMarketErro.rede));
+    expect(await fd, isNotNull);
+    expect(c.pedidos.map((p) => p.id), ['2', '5']);
+    expect(c.total, 2);
   });
 }

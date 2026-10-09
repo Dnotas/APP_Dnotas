@@ -22,17 +22,35 @@ class PendentesController extends ChangeNotifier {
   int dias = 30;
   bool carregandoMais = false;
   int _pagina = 1;
+  int _geracao = 0;
+  bool _descartado = false;
+  bool aprovandoLote = false;
   final Set<String> selecionados = {};
 
   bool get temMais => pedidos.length < total;
   bool get selecionando => selecionados.isNotEmpty;
 
+  @override
+  void dispose() {
+    _descartado = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (_descartado) return;
+    super.notifyListeners();
+  }
+
   Future<void> carregar() async {
+    final g = ++_geracao;
+    carregandoMais = false;
     estado = CargaEstado.carregando;
     mensagemErro = null;
     notifyListeners();
     try {
       final pg = await repo.pendentes(cnpj, pagina: 1, dias: dias);
+      if (g != _geracao) return;
       _pagina = 1;
       pedidos = pg.pedidos;
       total = pg.total;
@@ -40,9 +58,11 @@ class PendentesController extends ChangeNotifier {
       selecionados.clear();
       estado = pedidos.isEmpty ? CargaEstado.vazio : CargaEstado.pronto;
     } on NfeMarketException catch (e) {
+      if (g != _geracao) return;
       estado = e.tipo == NfeMarketErro.indisponivel ? CargaEstado.indisponivel : CargaEstado.erro;
       mensagemErro = e.mensagem;
     } catch (e) {
+      if (g != _geracao) return;
       estado = CargaEstado.erro;
       mensagemErro = mensagemDe(e);
     }
@@ -51,10 +71,12 @@ class PendentesController extends ChangeNotifier {
 
   Future<void> carregarMais() async {
     if (carregandoMais || !temMais) return;
+    final g = _geracao;
     carregandoMais = true;
     notifyListeners();
     try {
       final pg = await repo.pendentes(cnpj, pagina: _pagina + 1, dias: dias);
+      if (g != _geracao) return;
       _pagina += 1;
       final existentes = pedidos.map((p) => p.chave).toSet();
       pedidos = [...pedidos, ...pg.pedidos.where((p) => !existentes.contains(p.chave))];
@@ -62,8 +84,10 @@ class PendentesController extends ChangeNotifier {
     } catch (_) {
       // mantém o que já está na tela; o usuário pode rolar de novo
     } finally {
-      carregandoMais = false;
-      notifyListeners();
+      if (g == _geracao) {
+        carregandoMais = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -79,11 +103,13 @@ class PendentesController extends ChangeNotifier {
     pedidos = [...pedidos]..removeAt(i);
     total = total > 0 ? total - 1 : 0;
     if (pedidos.isEmpty) estado = CargaEstado.vazio;
+    final g = _geracao;
     notifyListeners();
     try {
       await repo.decidir(cnpj, p, aprovar: aprovar);
       return null;
     } catch (e) {
+      if (g != _geracao) return mensagemDe(e);
       pedidos = [...pedidos]..insert(i.clamp(0, pedidos.length), p);
       total += 1;
       estado = CargaEstado.pronto;
@@ -103,18 +129,28 @@ class PendentesController extends ChangeNotifier {
   }
 
   Future<String?> aprovarSelecionados() async {
-    final escolhidos = pedidos.where((p) => selecionados.contains(p.chave)).toList();
+    if (aprovandoLote) return null;
+    final chaves = {...selecionados};
+    final escolhidos = pedidos.where((p) => chaves.contains(p.chave)).toList();
     if (escolhidos.isEmpty) return null;
+    aprovandoLote = true;
+    notifyListeners();
+    final g = _geracao;
     try {
       await repo.aprovarLote(cnpj, escolhidos);
-      pedidos = pedidos.where((p) => !selecionados.contains(p.chave)).toList();
-      total = (total - escolhidos.length).clamp(0, 1 << 30);
-      selecionados.clear();
-      if (pedidos.isEmpty) estado = CargaEstado.vazio;
-      notifyListeners();
+      if (g == _geracao) {
+        final feitas = escolhidos.map((p) => p.chave).toSet();
+        pedidos = pedidos.where((p) => !feitas.contains(p.chave)).toList();
+        total = (total - escolhidos.length).clamp(0, 1 << 30);
+        selecionados.removeAll(feitas);
+        if (pedidos.isEmpty) estado = CargaEstado.vazio;
+      }
       return null;
     } catch (e) {
       return mensagemDe(e);
+    } finally {
+      aprovandoLote = false;
+      notifyListeners();
     }
   }
 }
