@@ -2448,6 +2448,17 @@ Run: `grep -rnE "console\.(log|error|warn)" APIS_APP/routes APIS_APP/src APIS_AP
 
 Cada ocorrência: `console.log` → `log.debug`, `console.error` → `log.error` (só `error.message`, nunca o objeto inteiro com dados), e qualquer CNPJ interpolado passa por `mascararCnpj(...)`. Remover logs que imprimem `req.body`, linhas de cliente, tokens ou chaves. Respostas de erro 500 não devem mais incluir `details: error.message` — remover o campo `details` (o SITE só usa `error`; conferir com `grep -rn "\.details" SITE/src`).
 
+- [ ] **Step 2b: Tirar segredos e dependências do git**
+
+`APIS_APP/.env` e `APIS_APP/node_modules` (e possivelmente `SITE/.env`, `SITE/node_modules`) estão versionados. Sem apagar os arquivos do disco:
+
+```bash
+git rm -r -q --cached APIS_APP/.env APIS_APP/node_modules
+git ls-files SITE/.env SITE/node_modules | head -1 && git rm -r -q --cached SITE/.env SITE/node_modules
+printf "APIS_APP/.env\nAPIS_APP/node_modules/\nSITE/.env\nSITE/node_modules/\nnode_modules/\n.env\n" >> .gitignore
+```
+Remover de `APIS_APP/.env.example` qualquer valor real (a anon key) deixando só os nomes das variáveis. No `docs/RUNBOOK_SEGURANCA.md`, passo 0, acrescentar: "O `.env` do APIS_APP esteve no git: rotacionar **todas** as chaves dele (Supabase service role, Firebase private key, SMTP, JWT_SECRET)." e no passo 2: "**Não publicar** o APIS_APP deste branch antes de todas as tarefas da Parte A1 estarem concluídas — a Task 1 troca para a service role e a autenticação só fica completa na Task 10."
+
 - [ ] **Step 3: Verificação completa**
 
 Run:
