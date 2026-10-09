@@ -1,0 +1,126 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../core/theme/tokens.dart';
+import '../state/emitidas_controller.dart';
+import '../state/pendentes_controller.dart' show CargaEstado, mensagemDe;
+import 'sheets/downloads_sheet.dart';
+import 'widgets/estado_view.dart';
+import 'widgets/estilo.dart';
+import 'widgets/nota_card.dart';
+import 'widgets/skeleton_list.dart';
+
+class EmitidasView extends StatefulWidget {
+  const EmitidasView({super.key});
+
+  @override
+  State<EmitidasView> createState() => _EmitidasViewState();
+}
+
+class _EmitidasViewState extends State<EmitidasView> {
+  static const _alturaEstimada = 150.0;
+  final _scroll = ScrollController();
+  final Map<int, GlobalKey> _chaves = {};
+  int? _ultimoDestaque;
+  Timer? _limparDestaque;
+  bool _atualizando = false;
+
+  @override
+  void dispose() {
+    _limparDestaque?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _atualizar(EmitidasController c) async {
+    setState(() => _atualizando = true);
+    await c.carregar();
+    if (mounted) setState(() => _atualizando = false);
+  }
+
+  GlobalKey _chave(int id) => _chaves.putIfAbsent(id, () => GlobalKey(debugLabel: 'nota_$id'));
+
+  void _observarDestaque(EmitidasController c) {
+    if (c.estado != CargaEstado.pronto) return;
+    final id = c.destaque;
+    if (id == _ultimoDestaque) return;
+    _ultimoDestaque = id;
+    if (id == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _rolarPara(c, id));
+    _limparDestaque?.cancel();
+    _limparDestaque = Timer(const Duration(milliseconds: 1600), () {
+      if (c.destaque == id) c.destacar(null);
+    });
+  }
+
+  Future<void> _rolarPara(EmitidasController c, int id) async {
+    if (!mounted) return;
+    final dur = duracaoMovimento(context, const Duration(milliseconds: 350));
+    var alvo = _chaves[id]?.currentContext;
+    if (alvo == null) {
+      // item fora da área construída: pula para a posição estimada e ajusta no próximo frame
+      final idx = c.notas.indexWhere((n) => n.id == id);
+      if (idx < 0 || !_scroll.hasClients) return;
+      _scroll.jumpTo((idx * _alturaEstimada).clamp(0, _scroll.position.maxScrollExtent));
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      alvo = _chaves[id]?.currentContext;
+    }
+    if (alvo != null && alvo.mounted) {
+      await Scrollable.ensureVisible(alvo, duration: dur, curve: Curves.easeOutCubic, alignment: 0.2);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.watch<EmitidasController>();
+    _observarDestaque(c);
+    final manterLista = c.estado == CargaEstado.carregando && _atualizando && c.notas.isNotEmpty;
+    if (c.estado == CargaEstado.pronto || manterLista) return _lista(c);
+    return switch (c.estado) {
+      CargaEstado.carregando => const SkeletonList(),
+      CargaEstado.erro => RefreshIndicator(
+          onRefresh: c.carregar,
+          color: DnColors.textPrimary,
+          backgroundColor: DnColors.surfaceRaised,
+          child: EstadoView(
+            icone: Icons.cloud_off_outlined,
+            mensagem: c.mensagemErro ?? mensagemDe(Object()),
+            acao: 'Tentar novamente',
+            onAcao: c.carregar,
+          ),
+        ),
+      CargaEstado.vazio => RefreshIndicator(
+          onRefresh: c.carregar,
+          color: DnColors.textPrimary,
+          backgroundColor: DnColors.surfaceRaised,
+          child: const EstadoView(icone: Icons.inbox_outlined, mensagem: 'Nenhuma nota emitida no período'),
+        ),
+      _ => const SizedBox.shrink(),
+    };
+  }
+
+  Widget _lista(EmitidasController c) => RefreshIndicator(
+        onRefresh: () => _atualizar(c),
+        color: DnColors.textPrimary,
+        backgroundColor: DnColors.surfaceRaised,
+        child: ListView.separated(
+          controller: _scroll,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(DnSpace.lg),
+          itemCount: c.notas.length,
+          separatorBuilder: (_, __) => const SizedBox(height: DnSpace.md),
+          itemBuilder: (context, i) {
+            final n = c.notas[i];
+            return KeyedSubtree(
+              key: _chave(n.id),
+              child: NotaCard(
+                nota: n,
+                destacada: c.destaque == n.id,
+                onToque: () => abrirDownloads(this.context, n, c),
+              ),
+            );
+          },
+        ),
+      );
+}
