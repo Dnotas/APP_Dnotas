@@ -120,19 +120,25 @@ void main() {
     await expectLater(repo.pendentes(cnpj), servidorErro);
   });
 
-  test('registrarDispositivo: falha no CNPJ do meio não impede os demais', () async {
+  test('registrarDispositivo: erro não-Nfe no CNPJ do meio não impede os demais', () async {
     const a = '11111111000111', b = '22222222000122', c = '33333333000133';
-    final fake = FakeAdapter((r) {
-      if (r.path.endsWith('/auth/login')) return respJson(200, {'token': 't'});
-      if ((r.headers['Authorization'] as String?) == 'Bearer t' && r.path.endsWith('/app/device-token')) {
-        if (r.uri.toString().contains(b)) throw StateError('falha inesperada');
-        return respJson(200, {'ok': true});
-      }
-      return respJson(200, {'ok': true});
-    });
-    final repo = MarketplaceRepository(MarketplaceSession(NfeMarketApi(dio: Dio()..httpClientAdapter = fake), MemoryKeyValueStore()));
+    final store = _StoreQueFalha('nfe_market_token_$b')
+      ..dados['nfe_market_token_$a'] = 'ta'
+      ..dados['nfe_market_token_$c'] = 'tc';
+    final fake = FakeAdapter((r) => respJson(200, {'ok': true}));
+    final repo = MarketplaceRepository(MarketplaceSession(NfeMarketApi(dio: Dio()..httpClientAdapter = fake), store));
     await repo.registrarDispositivo([a, b, c], 'fcm', 'android');
-    final registros = fake.chamadas.where((x) => x.path.endsWith('/app/device-token')).toList();
-    expect(registros, hasLength(3));
+    final tokens = fake.chamadas.where((x) => x.path.endsWith('/app/device-token')).map((x) => x.headers['Authorization']).toList();
+    expect(tokens, ['Bearer ta', 'Bearer tc']);
   });
+}
+
+class _StoreQueFalha extends MemoryKeyValueStore {
+  _StoreQueFalha(this.chaveQuebrada);
+  final String chaveQuebrada;
+  @override
+  Future<String?> read(String key) async {
+    if (key == chaveQuebrada) throw StateError('falha inesperada');
+    return super.read(key);
+  }
 }
