@@ -14,7 +14,9 @@ class MarketplaceRepository {
     final r = await session.chamar<dynamic>(cnpj, 'GET', '/pedidos',
         query: {'nfe': 'pendente', 'aprovado': 'PENDENTE', 'page': pagina, 'limit': 20, 'days': dias},
         timeout: _timeoutLista);
-    return PaginaPedidos.fromJson(Map<String, dynamic>.from(r.data as Map));
+    final d = r.data;
+    if (d is! Map) throw NfeMarketException.de(NfeMarketErro.servidor);
+    return PaginaPedidos.fromJson(Map<String, dynamic>.from(d));
   }
 
   Future<void> decidir(String cnpj, Pedido p, {required bool aprovar}) => session.chamar<dynamic>(
@@ -49,21 +51,37 @@ class MarketplaceRepository {
         r = await session.chamar<List<int>>(cnpj, 'POST', '/notas/$idNfe/documentos-envio',
             body: {...pacote, 'formato': '10x15', if (servicoId != null) 'servico_id': servicoId},
             tipo: ResponseType.bytes, timeout: const Duration(seconds: 60));
-        return Documento(bytes: r.data ?? const [], nomeArquivo: 'etiqueta_danfe_$idNfe.pdf', mimeType: 'application/pdf');
+        return _doc(r.data, pdf: true, nomeArquivo: 'etiqueta_danfe_$idNfe.pdf', mimeType: 'application/pdf');
       case DocumentoTipo.danfe:
         r = await session.chamar<List<int>>(cnpj, 'GET', '/notas/$idNfe/danfe-oficial', tipo: ResponseType.bytes);
-        return Documento(bytes: r.data ?? const [], nomeArquivo: 'danfe_$idNfe.pdf', mimeType: 'application/pdf');
+        return _doc(r.data, pdf: true, nomeArquivo: 'danfe_$idNfe.pdf', mimeType: 'application/pdf');
       case DocumentoTipo.xml:
         r = await session.chamar<List<int>>(cnpj, 'GET', '/notas/$idNfe/xml', tipo: ResponseType.bytes);
-        return Documento(bytes: r.data ?? const [], nomeArquivo: 'nfe_$idNfe.xml', mimeType: 'application/xml');
+        return _doc(r.data, pdf: false, nomeArquivo: 'nfe_$idNfe.xml', mimeType: 'application/xml');
     }
+  }
+
+  static Documento _doc(List<int>? bytes, {required bool pdf, required String nomeArquivo, required String mimeType}) {
+    if (bytes == null || bytes.isEmpty) throw NfeMarketException.de(NfeMarketErro.servidor);
+    final ok = pdf
+        ? bytes.length >= 4 && bytes[0] == 37 && bytes[1] == 80 && bytes[2] == 68 && bytes[3] == 70
+        : _primeiroNaoBranco(bytes) == 60;
+    if (!ok) throw NfeMarketException.de(NfeMarketErro.servidor);
+    return Documento(bytes: bytes, nomeArquivo: nomeArquivo, mimeType: mimeType);
+  }
+
+  static int? _primeiroNaoBranco(List<int> b) {
+    for (final x in b) {
+      if (x != 32 && x != 9 && x != 10 && x != 13) return x;
+    }
+    return null;
   }
 
   Future<void> registrarDispositivo(List<String> cnpjs, String fcmToken, String plataforma) async {
     for (final c in cnpjs) {
       try {
         await session.chamar<dynamic>(c, 'POST', '/app/device-token', body: {'fcmToken': fcmToken, 'plataforma': plataforma});
-      } on NfeMarketException {
+      } catch (_) {
         // CNPJ sem cadastro no NFE_MARKET ou falha pontual: segue para os demais
       }
     }

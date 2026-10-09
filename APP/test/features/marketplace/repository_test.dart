@@ -62,7 +62,7 @@ void main() {
   });
 
   test('danfe e xml', () async {
-    final (repo, a) = montar((r) => respBytes(200, [60], r.path.endsWith('/xml') ? 'application/xml' : 'application/pdf'));
+    final (repo, a) = montar((r) => r.path.endsWith('/xml') ? respBytes(200, [60], 'application/xml') : respBytes(200, [37, 80, 68, 70], 'application/pdf'));
     expect((await repo.documento(cnpj, 5, DocumentoTipo.danfe)).nomeArquivo, 'danfe_5.pdf');
     expect(a.chamadas.last.path, endsWith('/notas/5/danfe-oficial'));
     final x = await repo.documento(cnpj, 5, DocumentoTipo.xml);
@@ -96,5 +96,43 @@ void main() {
   test('removerDispositivo nunca lança', () async {
     final (repo, _) = montar((r) => respJson(500, {'error': 'x'}));
     await repo.removerDispositivo([cnpj], 'fcm');
+  });
+
+  final servidorErro = throwsA(isA<NfeMarketException>().having((e) => e.tipo, 'tipo', NfeMarketErro.servidor));
+
+  test('documento com 200 vazio vira servidor (não arquivo em branco)', () async {
+    final (repo, _) = montar((r) => respBytes(200, [], 'application/pdf'));
+    await expectLater(repo.documento(cnpj, 5, DocumentoTipo.danfe), servidorErro);
+  });
+
+  test('danfe com 200 em JSON (não é PDF) vira servidor', () async {
+    final (repo, _) = montar((r) => respJson(200, {'error': 'x'}));
+    await expectLater(repo.documento(cnpj, 5, DocumentoTipo.danfe), servidorErro);
+  });
+
+  test('xml que não começa com < vira servidor', () async {
+    final (repo, _) = montar((r) => respJson(200, {'error': 'x'}));
+    await expectLater(repo.documento(cnpj, 5, DocumentoTipo.xml), servidorErro);
+  });
+
+  test('pendentes com corpo que não é objeto vira servidor', () async {
+    final (repo, _) = montar((r) => respJson(200, [1, 2]));
+    await expectLater(repo.pendentes(cnpj), servidorErro);
+  });
+
+  test('registrarDispositivo: falha no CNPJ do meio não impede os demais', () async {
+    const a = '11111111000111', b = '22222222000122', c = '33333333000133';
+    final fake = FakeAdapter((r) {
+      if (r.path.endsWith('/auth/login')) return respJson(200, {'token': 't'});
+      if ((r.headers['Authorization'] as String?) == 'Bearer t' && r.path.endsWith('/app/device-token')) {
+        if (r.uri.toString().contains(b)) throw StateError('falha inesperada');
+        return respJson(200, {'ok': true});
+      }
+      return respJson(200, {'ok': true});
+    });
+    final repo = MarketplaceRepository(MarketplaceSession(NfeMarketApi(dio: Dio()..httpClientAdapter = fake), MemoryKeyValueStore()));
+    await repo.registrarDispositivo([a, b, c], 'fcm', 'android');
+    final registros = fake.chamadas.where((x) => x.path.endsWith('/app/device-token')).toList();
+    expect(registros, hasLength(3));
   });
 }
