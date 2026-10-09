@@ -38,8 +38,18 @@ class _RepoFalso extends MarketplaceRepository {
 
   List<NotaEmitida> notas = [];
 
+  bool soEm90Dias = false;
+  final servicosPedidos = <String?>[];
+
   @override
-  Future<List<NotaEmitida>> emitidas(String cnpj, {int dias = 15}) async => notas;
+  Future<List<NotaEmitida>> emitidas(String cnpj, {int dias = 15}) async =>
+      soEm90Dias && dias != 90 ? [] : notas;
+
+  @override
+  Future<Documento> documento(String cnpj, int idNfe, DocumentoTipo tipo, {String? servicoId}) async {
+    servicosPedidos.add(servicoId);
+    return Documento(bytes: [37, 80, 68, 70], nomeArquivo: 'etiqueta_danfe_$idNfe.pdf', mimeType: 'application/pdf');
+  }
 
   @override
   Future<List<Cotacao>> cotacoes(String cnpj, int idNfe) async => [];
@@ -162,16 +172,20 @@ void main() {
     expect(find.text('Nenhum pedido aguardando aprovação'), findsOneWidget);
   });
 
-  Future<void> abrirComDestino(WidgetTester t, AcaoNota acao) async {
-    final repo = _RepoFalso()..notas = [nota('aguardando_servico')];
+  Future<_RepoFalso> abrirComDestino(WidgetTester t, AcaoNota acao,
+      {bool soEm90Dias = false, String cnpj = '12345678000199'}) async {
+    final repo = _RepoFalso()
+      ..notas = [nota('aguardando_servico')]
+      ..soEm90Dias = soEm90Dias;
     final nav = AppNavigation()
-      ..abrirMarketplace(MarketplaceDestino(aba: MarketplaceAba.emitidas, idNfe: 447, acao: acao, cnpj: '12345678000199'));
+      ..abrirMarketplace(MarketplaceDestino(aba: MarketplaceAba.emitidas, idNfe: 447, acao: acao, cnpj: cnpj));
     await t.pumpWidget(tela(repo, nav));
     for (var i = 0; i < 20; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(nav.destinoPendente, isNull);
     expect(find.text('Fulano'), findsWidgets);
+    return repo;
   }
 
   testWidgets('destino do push abre os downloads da nota em Emitidas', (t) async {
@@ -192,5 +206,25 @@ void main() {
     await t.tap(find.text('Correios PAC'));
     await t.pump();
     expect(t.widget<FilledButton>(gerar).onPressed, isNotNull);
+  });
+
+  testWidgets('push de nota fora do período amplia para 90 dias e abre os downloads', (t) async {
+    // CNPJ do push formatado: a comparação é só por dígitos
+    await abrirComDestino(t, AcaoNota.downloads, soEm90Dias: true, cnpj: '12.345.678/0001-99');
+    expect(find.text('Últimos 90 dias'), findsOneWidget);
+    expect(find.text('NF 447'), findsOneWidget);
+    expect(find.text('Etiqueta + DANFE (10x15)'), findsOneWidget);
+    expect(find.text('Nota não encontrada no período selecionado.'), findsNothing);
+  });
+
+  testWidgets('ServicoSheet sem cotações envia o servico_id escolhido ao gerar', (t) async {
+    final repo = await abrirComDestino(t, AcaoNota.escolherServico);
+    await t.tap(find.text('Correios SEDEX').last);
+    await t.pump();
+    await t.tap(find.text('Gerar etiqueta'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    // o compartilhamento falha no ambiente de teste (sem plugin), mas o pedido já saiu com o serviço
+    expect(repo.servicosPedidos, ['03220']);
   });
 }

@@ -49,7 +49,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   @override
   void didUpdateWidget(MarketplaceScreen old) {
     super.didUpdateWidget(old);
-    if (old.cnpj == widget.cnpj && old.repo == widget.repo) return;
+    if (old.cnpj == widget.cnpj) return;
     final antigos = [_pendentes, _emitidas];
     _criarControllers();
     // descarta depois do frame, quando os providers já soltaram os antigos
@@ -83,7 +83,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     final pendente = nav.destinoPendente;
     if (pendente == null) return;
     // destino de outra filial: a Home troca o CNPJ primeiro; consumimos quando ele chegar aqui
-    if (pendente.cnpj != null && pendente.cnpj != widget.cnpj) return;
+    if (pendente.cnpj != null && _digitos(pendente.cnpj!) != _digitos(widget.cnpj)) return;
     final d = nav.consumirDestino()!;
     setState(() => _aba = d.aba);
 
@@ -96,9 +96,15 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     await _recarregarOuAguardar(em, () => em.estado == CargaEstado.carregando, em.carregar);
     final id = d.idNfe;
     if (!mounted || em != _emitidas || id == null) return;
+    var nota = em.nota(id);
+    if (nota == null && em.dias < 90) {
+      // nota fora do período carregado: amplia para 90 dias e procura de novo
+      await em.mudarDias(90);
+      if (!mounted || em != _emitidas) return;
+      nota = em.nota(id);
+    }
     em.destacar(id);
     if (d.acao == AcaoNota.nenhuma) return;
-    final nota = em.nota(id);
     if (nota == null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Nota não encontrada no período selecionado.')));
@@ -110,6 +116,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       await abrirServico(context, nota, em);
     }
   }
+
+  static String _digitos(String v) => v.replaceAll(RegExp(r'\D'), '');
 
   /// Recarrega; se já houver carga em andamento, só espera ela terminar.
   Future<void> _recarregarOuAguardar(Listenable c, bool Function() carregando, Future<void> Function() carregar) {

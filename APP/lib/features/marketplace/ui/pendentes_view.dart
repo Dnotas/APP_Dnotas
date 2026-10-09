@@ -26,6 +26,9 @@ class _PendentesViewState extends State<PendentesView> {
   final Map<String, bool> _saindo = {};
   bool _atualizando = false;
 
+  /// Cartões com a confirmação de reprovação aberta (evita abrir duas vezes).
+  final Set<String> _confirmando = {};
+
   Future<void> _atualizar(PendentesController c) async {
     setState(() => _atualizando = true);
     await c.carregar();
@@ -36,12 +39,14 @@ class _PendentesViewState extends State<PendentesView> {
       ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(msg)));
 
   Future<void> _decidir(PendentesController c, Pedido p, {required bool aprovar}) async {
-    if (_saindo.containsKey(p.chave)) return;
+    if (_saindo.containsKey(p.chave) || _confirmando.contains(p.chave)) return;
     if (aprovar) {
       HapticFeedback.lightImpact();
     } else {
+      _confirmando.add(p.chave);
       final ok = await confirmarReprovar(context, p);
-      if (!ok || !mounted) return;
+      _confirmando.remove(p.chave);
+      if (!ok || !mounted || _saindo.containsKey(p.chave)) return;
     }
     setState(() => _saindo[p.chave] = aprovar);
     // deixa a animação de saída terminar antes de remover o cartão da lista
@@ -53,6 +58,12 @@ class _PendentesViewState extends State<PendentesView> {
   }
 
   Future<void> _aprovarLote(PendentesController c) async {
+    // cartões já saindo (decisão individual em curso) não entram no lote
+    c.selecionados.removeAll(_saindo.keys);
+    if (c.selecionados.isEmpty) {
+      c.sairSelecao();
+      return;
+    }
     HapticFeedback.mediumImpact();
     final msg = await c.aprovarSelecionados();
     if (msg != null && mounted) _avisar(msg);

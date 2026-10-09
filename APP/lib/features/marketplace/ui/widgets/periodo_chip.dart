@@ -56,20 +56,27 @@ class PeriodoChip extends StatelessWidget {
         child: InkWell(
           onTap: () => _abrir(context),
           borderRadius: BorderRadius.circular(DnRadius.pill),
-          child: Container(
-            height: 36,
-            padding: const EdgeInsets.only(left: DnSpace.md, right: DnSpace.sm),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(DnRadius.pill),
-              border: Border.all(color: DnColors.border),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Últimos $dias dias', style: const TextStyle(fontSize: 12, color: DnColors.textPrimary)),
-                const SizedBox(width: 2),
-                const Icon(Icons.expand_more, size: 16, color: DnColors.textSecondary),
-              ],
+          // área de toque de 44 px; o chip visível continua com 36 px
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Center(
+              widthFactor: 1,
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.only(left: DnSpace.md, right: DnSpace.sm),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(DnRadius.pill),
+                  border: Border.all(color: DnColors.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Últimos $dias dias', style: const TextStyle(fontSize: 12, color: DnColors.textPrimary)),
+                    const SizedBox(width: 2),
+                    const Icon(Icons.expand_more, size: 16, color: DnColors.textSecondary),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
