@@ -1,0 +1,85 @@
+import 'package:dio/dio.dart';
+import 'marketplace_session.dart';
+import 'models.dart';
+import 'nfe_market_api.dart';
+
+class MarketplaceRepository {
+  MarketplaceRepository(this.session);
+  final MarketplaceSession session;
+
+  static const pacote = {'peso': 0.333, 'altura': 10, 'largura': 20, 'comprimento': 30};
+  static const _timeoutLista = Duration(seconds: 45);
+
+  Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30}) async {
+    final r = await session.chamar<dynamic>(cnpj, 'GET', '/pedidos',
+        query: {'nfe': 'pendente', 'aprovado': 'PENDENTE', 'page': pagina, 'limit': 20, 'days': dias},
+        timeout: _timeoutLista);
+    return PaginaPedidos.fromJson(Map<String, dynamic>.from(r.data as Map));
+  }
+
+  Future<void> decidir(String cnpj, Pedido p, {required bool aprovar}) => session.chamar<dynamic>(
+        cnpj, 'POST', '/aprovacao',
+        body: {'marketplace': p.marketplace, 'idPedido': p.id, 'aprovado': aprovar ? 'APROVADO' : 'REPROVADO'},
+      );
+
+  Future<void> aprovarLote(String cnpj, List<Pedido> pedidos) => session.chamar<dynamic>(
+        cnpj, 'POST', '/aprovacao/lote',
+        body: {
+          'itens': [for (final p in pedidos) {'marketplace': p.marketplace, 'idPedido': p.id}],
+          'aprovado': 'APROVADO',
+        },
+      );
+
+  Future<List<NotaEmitida>> emitidas(String cnpj, {int dias = 15}) async {
+    final r = await session.chamar<dynamic>(cnpj, 'GET', '/aprovacao/emitidas', query: {'days': dias}, timeout: _timeoutLista);
+    final lista = (r.data is Map ? (r.data as Map)['pedidos'] as List? : null) ?? const [];
+    return lista.whereType<Map>().map((e) => NotaEmitida.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<List<Cotacao>> cotacoes(String cnpj, int idNfe) async {
+    final r = await session.chamar<dynamic>(cnpj, 'GET', '/notas/$idNfe/cotacao-frete', query: pacote);
+    final lista = (r.data is Map ? (r.data as Map)['cotacoes'] as List? : null) ?? const [];
+    return lista.whereType<Map>().map((e) => Cotacao.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<Documento> documento(String cnpj, int idNfe, DocumentoTipo tipo, {String? servicoId}) async {
+    final Response<List<int>> r;
+    switch (tipo) {
+      case DocumentoTipo.etiquetaDanfe:
+        r = await session.chamar<List<int>>(cnpj, 'POST', '/notas/$idNfe/documentos-envio',
+            body: {...pacote, 'formato': '10x15', if (servicoId != null) 'servico_id': servicoId},
+            tipo: ResponseType.bytes, timeout: const Duration(seconds: 60));
+        return Documento(bytes: r.data ?? const [], nomeArquivo: 'etiqueta_danfe_$idNfe.pdf', mimeType: 'application/pdf');
+      case DocumentoTipo.danfe:
+        r = await session.chamar<List<int>>(cnpj, 'GET', '/notas/$idNfe/danfe-oficial', tipo: ResponseType.bytes);
+        return Documento(bytes: r.data ?? const [], nomeArquivo: 'danfe_$idNfe.pdf', mimeType: 'application/pdf');
+      case DocumentoTipo.xml:
+        r = await session.chamar<List<int>>(cnpj, 'GET', '/notas/$idNfe/xml', tipo: ResponseType.bytes);
+        return Documento(bytes: r.data ?? const [], nomeArquivo: 'nfe_$idNfe.xml', mimeType: 'application/xml');
+    }
+  }
+
+  Future<void> registrarDispositivo(List<String> cnpjs, String fcmToken, String plataforma) async {
+    for (final c in cnpjs) {
+      try {
+        await session.chamar<dynamic>(c, 'POST', '/app/device-token', body: {'fcmToken': fcmToken, 'plataforma': plataforma});
+      } on NfeMarketException {
+        // CNPJ sem cadastro no NFE_MARKET ou falha pontual: segue para os demais
+      }
+    }
+  }
+
+  Future<void> removerDispositivo(List<String> cnpjs, String fcmToken) async {
+    for (final c in cnpjs) {
+      try {
+        await session.chamar<dynamic>(c, 'DELETE', '/app/device-token', body: {'fcmToken': fcmToken});
+      } catch (_) {}
+    }
+  }
+
+  Future<void> sair(List<String> cnpjs) async {
+    for (final c in cnpjs) {
+      await session.esquecer(c);
+    }
+  }
+}

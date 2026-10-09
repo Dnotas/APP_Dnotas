@@ -1,0 +1,100 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:dnotas_app/core/storage/key_value_store.dart';
+import 'package:dnotas_app/features/marketplace/data/models.dart';
+import 'package:dnotas_app/features/marketplace/data/nfe_market_api.dart';
+import 'package:dnotas_app/features/marketplace/data/marketplace_session.dart';
+import 'package:dnotas_app/features/marketplace/data/marketplace_repository.dart';
+import 'fake_adapter.dart';
+
+const cnpj = '38344607000161';
+
+(MarketplaceRepository, FakeAdapter) montar(Responder resp) {
+  final a = FakeAdapter((r) => r.path.endsWith('/auth/login') ? respJson(200, {'token': 't'}) : resp(r));
+  return (MarketplaceRepository(MarketplaceSession(NfeMarketApi(dio: Dio()..httpClientAdapter = a), MemoryKeyValueStore())), a);
+}
+
+void main() {
+  test('pendentes usa filtros obrigatórios', () async {
+    final (repo, a) = montar((r) => respJson(200, {'total': 1, 'pedidos': [{'id': '1', 'marketplace': 'SHOPEE', 'valor': 1, 'itens': 1}], 'erros': []}));
+    final pg = await repo.pendentes(cnpj, pagina: 2, dias: 7);
+    final q = a.chamadas.last.queryParameters;
+    expect(q, {'nfe': 'pendente', 'aprovado': 'PENDENTE', 'page': 2, 'limit': 20, 'days': 7});
+    expect(pg.pedidos.single.id, '1');
+  });
+
+  test('decidir envia APROVADO/REPROVADO', () async {
+    final (repo, a) = montar((r) => respJson(200, {'ok': true}));
+    final p = Pedido.fromJson({'id': '9', 'marketplace': 'NUVEMSHOP', 'valor': 1, 'itens': 1});
+    await repo.decidir(cnpj, p, aprovar: false);
+    expect(a.chamadas.last.path, endsWith('/aprovacao'));
+    expect(a.chamadas.last.data, {'marketplace': 'NUVEMSHOP', 'idPedido': '9', 'aprovado': 'REPROVADO'});
+  });
+
+  test('lote', () async {
+    final (repo, a) = montar((r) => respJson(200, {'ok': true, 'total': 2}));
+    final ps = [
+      Pedido.fromJson({'id': '1', 'marketplace': 'SHOPEE', 'valor': 1, 'itens': 1}),
+      Pedido.fromJson({'id': '2', 'marketplace': 'NUVEMSHOP', 'valor': 1, 'itens': 1}),
+    ];
+    await repo.aprovarLote(cnpj, ps);
+    expect(a.chamadas.last.data, {
+      'itens': [{'marketplace': 'SHOPEE', 'idPedido': '1'}, {'marketplace': 'NUVEMSHOP', 'idPedido': '2'}],
+      'aprovado': 'APROVADO',
+    });
+  });
+
+  test('emitidas', () async {
+    final (repo, a) = montar((r) => respJson(200, {'pedidos': [{'ID': 447, 'NNF': '447', 'MARKETPLACE': 'SHOPEE', 'VNF': 1, 'etiquetaStatus': 'pronta'}]}));
+    final ns = await repo.emitidas(cnpj, dias: 30);
+    expect(a.chamadas.last.queryParameters, {'days': 30});
+    expect(ns.single.etiquetaStatus, EtiquetaStatus.pronta);
+  });
+
+  test('documento etiqueta+danfe manda pacote padrão, formato 10x15 e serviço', () async {
+    final (repo, a) = montar((r) => respBytes(200, [37, 80, 68, 70], 'application/pdf'));
+    final d = await repo.documento(cnpj, 447, DocumentoTipo.etiquetaDanfe, servicoId: '03220');
+    expect(a.chamadas.last.path, endsWith('/notas/447/documentos-envio'));
+    expect(a.chamadas.last.data, {'peso': 0.333, 'altura': 10, 'largura': 20, 'comprimento': 30, 'formato': '10x15', 'servico_id': '03220'});
+    expect(d.nomeArquivo, 'etiqueta_danfe_447.pdf');
+    expect(d.mimeType, 'application/pdf');
+    expect(d.bytes, [37, 80, 68, 70]);
+  });
+
+  test('danfe e xml', () async {
+    final (repo, a) = montar((r) => respBytes(200, [60], r.path.endsWith('/xml') ? 'application/xml' : 'application/pdf'));
+    expect((await repo.documento(cnpj, 5, DocumentoTipo.danfe)).nomeArquivo, 'danfe_5.pdf');
+    expect(a.chamadas.last.path, endsWith('/notas/5/danfe-oficial'));
+    final x = await repo.documento(cnpj, 5, DocumentoTipo.xml);
+    expect(x.nomeArquivo, 'nfe_5.xml');
+    expect(x.mimeType, 'application/xml');
+  });
+
+  test('cotações usam o pacote padrão', () async {
+    final (repo, a) = montar((r) => respJson(200, {'cotacoes': [{'servico_id': '03220', 'nome': 'Correios SEDEX', 'preco': 30.1, 'prazo_dias': 2}]}));
+    final c = await repo.cotacoes(cnpj, 447);
+    expect(a.chamadas.last.queryParameters, {'peso': 0.333, 'altura': 10, 'largura': 20, 'comprimento': 30});
+    expect(c.single.nome, 'Correios SEDEX');
+  });
+
+  test('registrarDispositivo segue mesmo se um CNPJ for indisponível', () async {
+    final a = FakeAdapter((r) {
+      if (r.path.endsWith('/auth/login')) {
+        return (r.data as Map)['cnpj'] == '11111111000111'
+            ? respJson(401, {'error': 'Empresa não cadastrada no sistema.'})
+            : respJson(200, {'token': 't'});
+      }
+      return respJson(200, {'ok': true});
+    });
+    final repo = MarketplaceRepository(MarketplaceSession(NfeMarketApi(dio: Dio()..httpClientAdapter = a), MemoryKeyValueStore()));
+    await repo.registrarDispositivo(['11111111000111', cnpj], 'fcm', 'android');
+    final registros = a.chamadas.where((c) => c.path.endsWith('/app/device-token')).toList();
+    expect(registros, hasLength(1));
+    expect(registros.single.data, {'fcmToken': 'fcm', 'plataforma': 'android'});
+  });
+
+  test('removerDispositivo nunca lança', () async {
+    final (repo, _) = montar((r) => respJson(500, {'error': 'x'}));
+    await repo.removerDispositivo([cnpj], 'fcm');
+  });
+}
