@@ -1,0 +1,148 @@
+double _d(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}'.replaceAll(',', '.')) ?? 0;
+double? _dOrNull(Object? v) => v == null ? null : _d(v);
+int _i(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+int? _iOrNull(Object? v) => v == null ? null : _i(v);
+String? _s(Object? v) => v == null ? null : '$v';
+DateTime? _dt(Object? v) => v == null ? null : DateTime.tryParse('$v');
+
+class ItemPedido {
+  ItemPedido({required this.nome, this.sku, required this.qty, required this.preco});
+  final String nome;
+  final String? sku;
+  final int qty;
+  final double preco;
+
+  factory ItemPedido.fromJson(Map<String, dynamic> j) =>
+      ItemPedido(nome: _s(j['nome']) ?? '', sku: _s(j['sku']), qty: _i(j['qty']), preco: _d(j['preco']));
+}
+
+class Pedido {
+  Pedido({
+    required this.id, required this.marketplace, required this.comprador, this.data,
+    required this.valor, required this.frete, required this.itens, required this.itensDetalhe, this.aprovado,
+  });
+  final String id;
+  final String marketplace;
+  final String comprador;
+  final DateTime? data;
+  final double valor;
+  final double frete;
+  final int itens;
+  final List<ItemPedido> itensDetalhe;
+  final String? aprovado;
+
+  String get chave => '$marketplace|$id';
+
+  factory Pedido.fromJson(Map<String, dynamic> j) {
+    final nome = _s(j['buyer_nome']);
+    return Pedido(
+      id: _s(j['id']) ?? '',
+      marketplace: (_s(j['marketplace']) ?? '').toUpperCase(),
+      comprador: (nome != null && nome.isNotEmpty) ? nome : (_s(j['buyer']) ?? ''),
+      data: _dt(j['data']),
+      valor: _d(j['valor']),
+      frete: _d(j['frete']),
+      itens: _i(j['itens']),
+      itensDetalhe: ((j['itens_detalhe'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => ItemPedido.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+      aprovado: _s(j['aprovado']),
+    );
+  }
+}
+
+class ErroMarketplace {
+  ErroMarketplace(this.marketplace, this.mensagem);
+  final String marketplace;
+  final String mensagem;
+  factory ErroMarketplace.fromJson(Map<String, dynamic> j) =>
+      ErroMarketplace(_s(j['marketplace']) ?? '', _s(j['mensagem']) ?? '');
+}
+
+class PaginaPedidos {
+  PaginaPedidos({required this.total, required this.pedidos, required this.erros});
+  final int total;
+  final List<Pedido> pedidos;
+  final List<ErroMarketplace> erros;
+
+  factory PaginaPedidos.fromJson(Map<String, dynamic> j) => PaginaPedidos(
+        total: _i(j['total']),
+        pedidos: ((j['pedidos'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => Pedido.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        erros: ((j['erros'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => ErroMarketplace.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+      );
+}
+
+enum EtiquetaStatus { pronta, gerando, aguardandoServico, naoIniciada }
+
+EtiquetaStatus etiquetaStatusDe(String? v) => switch (v) {
+      'pronta' => EtiquetaStatus.pronta,
+      'gerando' => EtiquetaStatus.gerando,
+      'aguardando_servico' => EtiquetaStatus.aguardandoServico,
+      _ => EtiquetaStatus.naoIniciada,
+    };
+
+class NotaEmitida {
+  NotaEmitida({
+    required this.id, required this.numero, required this.serie, this.emissao, required this.marketplace,
+    this.idPedido, required this.destinatario, required this.valor, this.valorFrete, this.servico,
+    this.baixadoEm, required this.etiquetaStatus,
+  });
+  final int id;
+  final String numero;
+  final String serie;
+  final DateTime? emissao;
+  final String marketplace;
+  final String? idPedido;
+  final String destinatario;
+  final double valor;
+  final double? valorFrete;
+  final String? servico;
+  final DateTime? baixadoEm;
+  final EtiquetaStatus etiquetaStatus;
+
+  factory NotaEmitida.fromJson(Map<String, dynamic> j) => NotaEmitida(
+        id: _i(j['ID']),
+        numero: _s(j['NNF']) ?? '',
+        serie: _s(j['SERIE']) ?? '',
+        emissao: _dt(j['DHEMI']),
+        marketplace: (_s(j['MARKETPLACE']) ?? '').toUpperCase(),
+        idPedido: _s(j['ID_PEDIDO']),
+        destinatario: _s(j['DESTINATARIO']) ?? '',
+        valor: _d(j['VNF']),
+        valorFrete: _dOrNull(j['VALOR_FRETE']),
+        servico: _s(j['SERVICO']),
+        baixadoEm: _dt(j['BAIXADO_EM']),
+        etiquetaStatus: etiquetaStatusDe(_s(j['etiquetaStatus'])),
+      );
+}
+
+class Cotacao {
+  Cotacao({required this.servicoId, required this.nome, required this.preco, this.prazoDias});
+  final String servicoId;
+  final String nome;
+  final double preco;
+  final int? prazoDias;
+
+  factory Cotacao.fromJson(Map<String, dynamic> j) => Cotacao(
+        servicoId: _s(j['servico_id']) ?? '',
+        nome: _s(j['nome']) ?? '',
+        preco: _d(j['preco']),
+        prazoDias: _iOrNull(j['prazo_dias']),
+      );
+}
+
+enum DocumentoTipo { etiquetaDanfe, danfe, xml }
+
+class Documento {
+  Documento({required this.bytes, required this.nomeArquivo, required this.mimeType});
+  final List<int> bytes;
+  final String nomeArquivo;
+  final String mimeType;
+}

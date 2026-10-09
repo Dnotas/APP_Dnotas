@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 import 'chat_conversation_screen.dart';
-import 'new_chat_screen.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -179,22 +178,6 @@ class _ChatListScreenState extends State<ChatListScreen> {
                       ),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const NewChatScreen(),
-            ),
-          );
-          
-          if (result == true) {
-            _refreshConversations();
-          }
-        },
-        backgroundColor: Colors.blue,
-        child: const Icon(Icons.add_comment),
       ),
     );
   }
