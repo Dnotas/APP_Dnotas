@@ -103,6 +103,13 @@ O Marketplace não toca no Supabase (100% NFE_MARKET).
 | `DELETE /api/app/device-token` | `{fcmToken}` | `{ok:true}` |
 
 As rotas de chat existentes (`/api/chat`) passam a exigir `requireAppAuth` para o lado do cliente.
+
+**Ampliação aprovada em 2026-10-09:** a auditoria mostrou que **nenhuma** rota do APIS_APP exige login (chat, funcionários, filiais, admin, `/api/auth-app/debug/:cnpj`). Decisão: proteger tudo nesta Parte A.
+- Rotas da equipe exigem o JWT do Supabase Auth do funcionário (`requireStaffAuth`), com isolamento por filial (`organizacao_id`; `matriz-master` = filial `1111…`).
+- O SITE passa a persistir a sessão do Supabase (`persistSession: true`) e a enviar `Authorization` em todas as chamadas (`authFetch`).
+- `/vendas_hoje` (origem externa desconhecida) ganha `X-Api-Key` em modo transição: sem chave passa com aviso no log; chave errada é recusada.
+- Webhook do Asaas valida `asaas-access-token` no mesmo modo transição.
+- Detalhamento: `docs/superpowers/plans/2026-10-09-parte-a1-backend-seguranca.md`.
 A configuração de webhooks Asaas sai do app e vira uma ação de servidor por filial (idempotente), disparada pelo SITE/admin.
 
 ### 4.4 App (Flutter) — fundação
