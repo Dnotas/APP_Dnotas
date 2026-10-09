@@ -1,0 +1,120 @@
+// APP/lib/features/marketplace/state/pendentes_controller.dart
+import 'package:flutter/foundation.dart';
+import '../data/marketplace_repository.dart';
+import '../data/models.dart';
+import '../data/nfe_market_api.dart';
+
+enum CargaEstado { carregando, pronto, vazio, indisponivel, erro }
+
+String mensagemDe(Object e) =>
+    e is NfeMarketException ? e.mensagem : 'Não foi possível concluir agora. Tente novamente em instantes.';
+
+class PendentesController extends ChangeNotifier {
+  PendentesController(this.repo, this.cnpj);
+  final MarketplaceRepository repo;
+  final String cnpj;
+
+  CargaEstado estado = CargaEstado.carregando;
+  List<Pedido> pedidos = [];
+  int total = 0;
+  List<ErroMarketplace> errosMarketplace = [];
+  String? mensagemErro;
+  int dias = 30;
+  bool carregandoMais = false;
+  int _pagina = 1;
+  final Set<String> selecionados = {};
+
+  bool get temMais => pedidos.length < total;
+  bool get selecionando => selecionados.isNotEmpty;
+
+  Future<void> carregar() async {
+    estado = CargaEstado.carregando;
+    mensagemErro = null;
+    notifyListeners();
+    try {
+      final pg = await repo.pendentes(cnpj, pagina: 1, dias: dias);
+      _pagina = 1;
+      pedidos = pg.pedidos;
+      total = pg.total;
+      errosMarketplace = pg.erros;
+      selecionados.clear();
+      estado = pedidos.isEmpty ? CargaEstado.vazio : CargaEstado.pronto;
+    } on NfeMarketException catch (e) {
+      estado = e.tipo == NfeMarketErro.indisponivel ? CargaEstado.indisponivel : CargaEstado.erro;
+      mensagemErro = e.mensagem;
+    } catch (e) {
+      estado = CargaEstado.erro;
+      mensagemErro = mensagemDe(e);
+    }
+    notifyListeners();
+  }
+
+  Future<void> carregarMais() async {
+    if (carregandoMais || !temMais) return;
+    carregandoMais = true;
+    notifyListeners();
+    try {
+      final pg = await repo.pendentes(cnpj, pagina: _pagina + 1, dias: dias);
+      _pagina += 1;
+      final existentes = pedidos.map((p) => p.chave).toSet();
+      pedidos = [...pedidos, ...pg.pedidos.where((p) => !existentes.contains(p.chave))];
+      total = pg.total;
+    } catch (_) {
+      // mantém o que já está na tela; o usuário pode rolar de novo
+    } finally {
+      carregandoMais = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> mudarDias(int d) async {
+    if (d == dias) return;
+    dias = d;
+    await carregar();
+  }
+
+  Future<String?> decidir(Pedido p, {required bool aprovar}) async {
+    final i = pedidos.indexWhere((x) => x.chave == p.chave);
+    if (i < 0) return null;
+    pedidos = [...pedidos]..removeAt(i);
+    total = total > 0 ? total - 1 : 0;
+    if (pedidos.isEmpty) estado = CargaEstado.vazio;
+    notifyListeners();
+    try {
+      await repo.decidir(cnpj, p, aprovar: aprovar);
+      return null;
+    } catch (e) {
+      pedidos = [...pedidos]..insert(i.clamp(0, pedidos.length), p);
+      total += 1;
+      estado = CargaEstado.pronto;
+      notifyListeners();
+      return mensagemDe(e);
+    }
+  }
+
+  void alternarSelecao(Pedido p) {
+    selecionados.contains(p.chave) ? selecionados.remove(p.chave) : selecionados.add(p.chave);
+    notifyListeners();
+  }
+
+  void sairSelecao() {
+    selecionados.clear();
+    notifyListeners();
+  }
+
+  Future<String?> aprovarSelecionados() async {
+    final escolhidos = pedidos.where((p) => selecionados.contains(p.chave)).toList();
+    if (escolhidos.isEmpty) return null;
+    try {
+      await repo.aprovarLote(cnpj, escolhidos);
+      pedidos = pedidos.where((p) => !selecionados.contains(p.chave)).toList();
+      total = (total - escolhidos.length).clamp(0, 1 << 30);
+      selecionados.clear();
+      if (pedidos.isEmpty) estado = CargaEstado.vazio;
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return mensagemDe(e);
+    }
+  }
+}
