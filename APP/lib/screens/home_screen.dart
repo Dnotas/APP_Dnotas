@@ -25,14 +25,18 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
+class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin, WidgetsBindingObserver {
   void Function(Map<String, dynamic> data)? _ouvintePush;
   StreamSubscription<String>? _tokenRefresh;
   Timer? _novaTentativa;
+  bool _aparelhoRegistrado = false;
+  bool _registrando = false;
+  bool _saindo = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final auth = context.read<AuthProvider>();
@@ -40,12 +44,20 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
       final repo = context.read<MarketplaceRepository>();
       _ouvintePush = (data) {
         final d = destinoDoPush(data);
-        if (d != null) aplicarDestino(nav, auth, d);
+        if (d == null || !mounted || _saindo) return;
+        // push de CNPJ que não é desta conta: ignora sem mexer na tela
+        final cnpj = (d.cnpj ?? '').replaceAll(RegExp(r'\D'), '');
+        if (cnpj.isNotEmpty && !auth.todosCnpjs.contains(cnpj)) return;
+        // fecha Ajustes, sheets e diálogos para o destino aparecer
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        aplicarDestino(nav, auth, d);
       };
       NotificationService.onAbrirPayload = _ouvintePush;
       _registrarAparelho(repo, auth, tentarDeNovo: true);
       try {
         _tokenRefresh = FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
+          // no logout o token é apagado e o FCM pode emitir um novo: não registrar
+          if (_saindo) return;
           try {
             await repo.registrarDispositivo(auth.todosCnpjs, token, MarketplaceDispositivo.plataforma);
           } catch (_) {}
@@ -55,7 +67,15 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
   }
 
   Future<void> _registrarAparelho(MarketplaceRepository repo, AuthProvider auth, {required bool tentarDeNovo}) async {
-    final ok = await MarketplaceDispositivo.registrar(repo, auth.todosCnpjs);
+    if (_registrando || _aparelhoRegistrado || _saindo) return;
+    _registrando = true;
+    final bool ok;
+    try {
+      ok = await MarketplaceDispositivo.registrar(repo, auth.todosCnpjs);
+    } finally {
+      _registrando = false;
+    }
+    if (ok) _aparelhoRegistrado = true;
     // iOS: o token pode não existir logo na abertura (APNs ainda registrando).
     if (!ok && tentarDeNovo && mounted) {
       _novaTentativa = Timer(const Duration(seconds: 5), () {
@@ -64,8 +84,25 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
     }
   }
 
+  /// Ao voltar ao app, tenta de novo o registro se ele ainda não deu certo nesta
+  /// sessão (iOS: o token do APNs pode chegar depois das primeiras tentativas).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted || _aparelhoRegistrado) return;
+    _registrarAparelho(context.read<MarketplaceRepository>(), context.read<AuthProvider>(), tentarDeNovo: false);
+  }
+
+  /// O logout começou: nada mais de registrar o aparelho nesta Home.
+  void _aoSair() {
+    _saindo = true;
+    _novaTentativa?.cancel();
+    _tokenRefresh?.cancel();
+    _tokenRefresh = null;
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tokenRefresh?.cancel();
     _novaTentativa?.cancel();
     if (NotificationService.onAbrirPayload == _ouvintePush) {
@@ -79,7 +116,7 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
       MaterialPageRoute(
         builder: (_) => Scaffold(
           appBar: AppBar(title: const Text('Ajustes')),
-          body: SettingsScreen(onVerificarAtualizacoes: forceCheckForUpdates),
+          body: SettingsScreen(onVerificarAtualizacoes: forceCheckForUpdates, onSair: _aoSair),
         ),
       ),
     );
@@ -167,6 +204,7 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
                   cnpj: cnpjAtual,
                   repo: context.read<MarketplaceRepository>(),
                   onFalarComContabilidade: () => nav.irPara(AbaApp.chat),
+                  pushEmPrimeiroPlano: NotificationService.pushEmPrimeiroPlano,
                 ),
           const ReportsScreen(),
           const BoletosScreen(),
@@ -217,7 +255,10 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
 }
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, this.onVerificarAtualizacoes});
+  const SettingsScreen({super.key, this.onVerificarAtualizacoes, this.onSair});
+
+  /// Avisa a Home que o logout começou (ela para de registrar o aparelho).
+  final VoidCallback? onSair;
 
   /// Verificação normal de atualização (vem da Home, que tem o UpdateCheckerMixin).
   final Future<void> Function()? onVerificarAtualizacoes;
@@ -382,10 +423,27 @@ class SettingsScreen extends StatelessWidget {
             if (shouldLogout == true && context.mounted) {
               final navigator = Navigator.of(context);
               final nav = context.read<AppNavigation>();
-              await MarketplaceDispositivo.remover(
-                context.read<MarketplaceRepository>(),
-                authProvider.todosCnpjs,
+              final repo = context.read<MarketplaceRepository>();
+              onSair?.call();
+              // progresso enquanto o aparelho é removido (limitado a ~8 s sem rede)
+              showDialog<void>(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) => const PopScope(
+                  canPop: false,
+                  child: AlertDialog(
+                    content: Row(
+                      children: [
+                        SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                        SizedBox(width: 16),
+                        Text('Saindo…'),
+                      ],
+                    ),
+                  ),
+                ),
               );
+              await MarketplaceDispositivo.remover(repo, authProvider.todosCnpjs);
+              NotificationService.esquecerToken();
               await authProvider.signOut();
               NotificationService.limparPendente();
               // A raiz já troca para o login; aqui só fechamos a tela de Ajustes

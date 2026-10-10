@@ -1,11 +1,13 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, kIsWeb;
 import 'package:http/http.dart' as http;
 import '../firebase_options.dart';
+import 'boleto_notification_ids.dart';
 
 class NotificationService {
   static final FlutterLocalNotificationsPlugin _notificationsPlugin =
@@ -51,6 +53,17 @@ class NotificationService {
       fn(data);
     }
   }
+
+  // ---- push recebido com o app em primeiro plano ------------------------------
+
+  static final StreamController<Map<String, dynamic>> _emPrimeiroPlano =
+      StreamController<Map<String, dynamic>>.broadcast();
+
+  /// `data` de cada push recebido com o app aberto (para recarregar a tela visível).
+  static Stream<Map<String, dynamic>> get pushEmPrimeiroPlano => _emPrimeiroPlano.stream;
+
+  /// Esquece o token FCM em memória (logout); o próximo login busca um novo.
+  static void esquecerToken() => _fcmToken = null;
 
   static void _log(String msg) {
     if (kDebugMode) debugPrint(msg);
@@ -301,10 +314,11 @@ class NotificationService {
     // Primeiro plano: no Android mostramos uma notificação local; no iOS o
     // sistema já apresenta (setForegroundNotificationPresentationOptions).
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      _emPrimeiroPlano.add(Map<String, dynamic>.from(message.data));
       final notification = message.notification;
       if (notification == null || !Platform.isAndroid) return;
       showNotification(
-        id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        id: pushNotificationId(message.messageId),
         title: notification.title ?? 'DNOTAS',
         body: notification.body ?? 'Nova notificação',
         payload: jsonEncode(message.data),
@@ -328,6 +342,14 @@ class NotificationService {
 
   // Registrar token FCM no backend
   static Future<void> registerFCMToken(String cnpj) async {
+    if (_fcmToken == null) {
+      // token esquecido no logout (ou ainda não obtido): busca de novo
+      try {
+        _fcmToken = await _firebaseMessaging?.getToken();
+      } catch (e) {
+        _log('Token FCM indisponível: $e');
+      }
+    }
     if (_fcmToken == null) {
       _log('Token FCM não disponível');
       return;

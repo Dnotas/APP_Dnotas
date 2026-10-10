@@ -17,10 +17,29 @@ void main() {
     expect(ids.length, 5);
   });
 
-  test('ids do Marketplace/FCM e fixos ficam fora da faixa', () {
-    // FCM usa segundos desde a época; NotificationService usa 1..4 e 999
-    final agora = DateTime(2026, 10, 9).millisecondsSinceEpoch ~/ 1000;
-    for (final id in [1, 2, 3, 4, 999, agora]) {
+  test('ids fixos do NotificationService ficam fora da faixa dos boletos', () {
+    for (final id in [1, 2, 3, 4, 999]) {
+      expect(isBoletoNotificationId(id), isFalse);
+    }
+  });
+
+  test('id do push é estável por messageId e fora das faixas reservadas', () {
+    final a = pushNotificationId('0:1760000000000000%abc');
+    expect(pushNotificationId('0:1760000000000000%abc'), a);
+    expect(pushNotificationId('0:1760000000000001%abc'), isNot(a));
+    for (final m in ['0:1760000000000000%abc', 'x', 'projects/p/messages/123']) {
+      final id = pushNotificationId(m);
+      expect(id, inInclusiveRange(pushIdMin, pushIdMax));
+      expect(isBoletoNotificationId(id), isFalse);
+      expect(id, lessThanOrEqualTo(0x7fffffff)); // int de 32 bits no Android
+    }
+  });
+
+  test('push sem messageId usa contador: ids seguidos não se repetem', () {
+    final ids = {pushNotificationId(null), pushNotificationId(''), pushNotificationId(null)};
+    expect(ids.length, 3);
+    for (final id in ids) {
+      expect(id, inInclusiveRange(pushIdMin, pushIdMax));
       expect(isBoletoNotificationId(id), isFalse);
     }
   });

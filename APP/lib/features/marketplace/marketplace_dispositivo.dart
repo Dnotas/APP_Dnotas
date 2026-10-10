@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import '../../core/nav/app_navigation.dart';
@@ -14,13 +15,16 @@ abstract class AuthDestino {
 String _digitos(String v) => v.replaceAll(RegExp(r'\D'), '');
 
 /// Abre o destino do push; se ele for de outra filial do cliente, troca a filial antes.
-void aplicarDestino(AppNavigation nav, AuthDestino auth, MarketplaceDestino d) {
+/// Push de um CNPJ que não é desta conta (ex.: de quem usou o aparelho antes) é
+/// descartado. Devolve `false` nesse caso.
+bool aplicarDestino(AppNavigation nav, AuthDestino auth, MarketplaceDestino d) {
   final alvo = d.cnpj == null ? '' : _digitos(d.cnpj!);
-  final atual = _digitos(auth.currentCnpj ?? '');
-  if (alvo.isNotEmpty && alvo != atual && auth.todosCnpjs.map(_digitos).contains(alvo)) {
-    auth.selecionarPorCnpj(alvo);
+  if (alvo.isNotEmpty) {
+    if (!auth.todosCnpjs.map(_digitos).contains(alvo)) return false;
+    if (alvo != _digitos(auth.currentCnpj ?? '')) auth.selecionarPorCnpj(alvo);
   }
   nav.abrirMarketplace(d);
+  return true;
 }
 
 class MarketplaceDispositivo {
@@ -42,10 +46,32 @@ class MarketplaceDispositivo {
     return true;
   }
 
-  static Future<void> remover(MarketplaceRepository repo, List<String> cnpjs) async {
+  /// Logout: tira o aparelho de cada CNPJ, invalida o token FCM (para nenhum
+  /// push antigo chegar) e esquece as sessões do NFE_MARKET. A parte de rede
+  /// tem um limite total, para o logout nunca ficar preso sem internet.
+  static Future<void> remover(
+    MarketplaceRepository repo,
+    List<String> cnpjs, {
+    Duration limite = const Duration(seconds: 8),
+    Future<String?> Function()? obterToken,
+    Future<void> Function()? apagarToken,
+  }) async {
+    final obter = obterToken ?? () => FirebaseMessaging.instance.getToken();
+    final apagar = apagarToken ?? () => FirebaseMessaging.instance.deleteToken();
+    // A maior parte do prazo vai para avisar o servidor; o resto fica reservado
+    // para apagar o token, que é o que garante o silêncio mesmo se o aviso falhar.
+    final paraServidor = limite * 0.75;
     try {
-      final token = await FirebaseMessaging.instance.getToken();
-      if (token != null) await repo.removerDispositivo(cnpjs, token);
+      await () async {
+        final token = await obter();
+        if (token != null) await repo.removerDispositivo(cnpjs, token);
+      }()
+          .timeout(paraServidor);
+    } catch (_) {
+      // sem rede ou servidor lento: segue com o logout local
+    }
+    try {
+      await apagar().timeout(limite - paraServidor);
     } catch (_) {}
     try {
       await repo.sair(cnpjs);
