@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
@@ -25,6 +27,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
   void Function(Map<String, dynamic> data)? _ouvintePush;
+  StreamSubscription<String>? _tokenRefresh;
+  Timer? _novaTentativa;
 
   @override
   void initState() {
@@ -39,12 +43,29 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
         if (d != null) aplicarDestino(nav, auth, d);
       };
       NotificationService.onAbrirPayload = _ouvintePush;
-      MarketplaceDispositivo.registrar(repo, auth.todosCnpjs);
+      _registrarAparelho(repo, auth, tentarDeNovo: true);
+      try {
+        _tokenRefresh = FirebaseMessaging.instance.onTokenRefresh.listen((token) {
+          repo.registrarDispositivo(auth.todosCnpjs, token, MarketplaceDispositivo.plataforma);
+        });
+      } catch (_) {}
     });
+  }
+
+  Future<void> _registrarAparelho(MarketplaceRepository repo, AuthProvider auth, {required bool tentarDeNovo}) async {
+    final ok = await MarketplaceDispositivo.registrar(repo, auth.todosCnpjs);
+    // iOS: o token pode não existir logo na abertura (APNs ainda registrando).
+    if (!ok && tentarDeNovo && mounted) {
+      _novaTentativa = Timer(const Duration(seconds: 5), () {
+        if (mounted) _registrarAparelho(repo, auth, tentarDeNovo: false);
+      });
+    }
   }
 
   @override
   void dispose() {
+    _tokenRefresh?.cancel();
+    _novaTentativa?.cancel();
     if (NotificationService.onAbrirPayload == _ouvintePush) {
       NotificationService.onAbrirPayload = null;
     }
@@ -364,6 +385,7 @@ class SettingsScreen extends StatelessWidget {
                 authProvider.todosCnpjs,
               );
               await authProvider.signOut();
+              NotificationService.limparPendente();
               // A raiz já troca para o login; aqui só fechamos a tela de Ajustes
               // e deixamos a navegação limpa para o próximo login.
               nav.consumirDestino();

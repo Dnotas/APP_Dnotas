@@ -24,14 +24,22 @@ void aplicarDestino(AppNavigation nav, AuthDestino auth, MarketplaceDestino d) {
 }
 
 class MarketplaceDispositivo {
-  static String get _plataforma => Platform.isIOS ? 'ios' : 'android';
+  static String get plataforma => Platform.isIOS ? 'ios' : 'android';
 
-  static Future<void> registrar(MarketplaceRepository repo, List<String> cnpjs) async {
+  /// Registra o token FCM em cada CNPJ. Devolve `false` se o token não estava
+  /// disponível (ex.: iOS antes do APNs responder: `apns-token-not-set`).
+  static Future<bool> registrar(MarketplaceRepository repo, List<String> cnpjs) async {
+    final String? token;
     try {
-      final token = await FirebaseMessaging.instance.getToken();
-      if (token == null) return;
-      await repo.registrarDispositivo(cnpjs, token, _plataforma);
+      token = await FirebaseMessaging.instance.getToken();
+    } catch (_) {
+      return false;
+    }
+    if (token == null) return false;
+    try {
+      await repo.registrarDispositivo(cnpjs, token, plataforma);
     } catch (_) {}
+    return true;
   }
 
   static Future<void> remover(MarketplaceRepository repo, List<String> cnpjs) async {

@@ -13,6 +13,9 @@ class NotificationService {
   static FirebaseMessaging? _firebaseMessaging;
   static String? _fcmToken;
 
+  /// Instância única do plugin, inicializada só aqui (com o handler de toque).
+  static FlutterLocalNotificationsPlugin get plugin => _notificationsPlugin;
+
   static const _canalId = 'dnotas_notifications';
   static const _canalNome = 'Notificações DNOTAS';
 
@@ -36,6 +39,9 @@ class NotificationService {
   static void Function(Map<String, dynamic> data)? get onAbrirPayload => _onAbrirPayload;
 
   static Map<String, dynamic>? get payloadPendente => _payloadPendente;
+
+  /// Descarta um toque ainda não entregue (ex.: no logout).
+  static void limparPendente() => _payloadPendente = null;
 
   static void _entregar(Map<String, dynamic> data) {
     final fn = _onAbrirPayload;

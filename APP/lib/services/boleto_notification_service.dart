@@ -5,37 +5,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/boleto.dart';
 import '../services/asaas_service.dart';
 import 'dart:convert';
+import 'notification_service.dart';
 
 class BoletoNotificationService {
-  static final FlutterLocalNotificationsPlugin _notificationsPlugin =
-      FlutterLocalNotificationsPlugin();
+  // O plugin é inicializado só no NotificationService (que registra o toque);
+  // reinicializar aqui apagaria o handler de toque.
+  static FlutterLocalNotificationsPlugin get _notificationsPlugin => NotificationService.plugin;
   
   static Timer? _periodicTimer;
   static const String _lastCheckKey = 'last_boleto_check';
   static const String _notifiedBoletosKey = 'notified_boletos';
 
-  /// Inicializar serviço de notificações de boletos
-  static Future<void> initialize() async {
-    const AndroidInitializationSettings initializationSettingsAndroid =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
-
-    const DarwinInitializationSettings initializationSettingsIOS =
-        DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
-    );
-
-    const InitializationSettings initializationSettings =
-        InitializationSettings(
-      android: initializationSettingsAndroid,
-      iOS: initializationSettingsIOS,
-    );
-
-    await _notificationsPlugin.initialize(initializationSettings);
-    
-    print('✅ Serviço de notificações de boletos inicializado');
-  }
+  /// Mantido por compatibilidade: o plugin de notificações locais (canal,
+  /// permissões e toque) é inicializado pelo NotificationService.
+  static Future<void> initialize() async {}
 
   /// Iniciar monitoramento periódico de boletos
   static void startPeriodicCheck(String userCnpj) {
@@ -128,9 +111,8 @@ class BoletoNotificationService {
   static Future<void> _showNewBoletoNotification(Boleto boleto) async {
     const AndroidNotificationDetails androidPlatformChannelSpecifics =
         AndroidNotificationDetails(
-      'new_boletos',
-      'Novos Boletos',
-      channelDescription: 'Notificações de novos boletos',
+      'dnotas_notifications',
+      'Notificações DNOTAS',
       importance: Importance.high,
       priority: Priority.high,
       color: Color(0xFF8B5CF6),
@@ -163,9 +145,8 @@ class BoletoNotificationService {
   static Future<void> _showDueBoletoNotification(Boleto boleto, int days) async {
     const AndroidNotificationDetails androidPlatformChannelSpecifics =
         AndroidNotificationDetails(
-      'due_boletos',
-      'Boletos Vencendo',
-      channelDescription: 'Notificações de boletos próximos do vencimento',
+      'dnotas_notifications',
+      'Notificações DNOTAS',
       importance: Importance.high,
       priority: Priority.high,
       color: Color(0xFFFF9800),
@@ -206,9 +187,8 @@ class BoletoNotificationService {
   static Future<void> _showOverdueBoletoNotification(Boleto boleto) async {
     const AndroidNotificationDetails androidPlatformChannelSpecifics =
         AndroidNotificationDetails(
-      'overdue_boletos',
-      'Boletos Vencidos',
-      channelDescription: 'Notificações de boletos vencidos',
+      'dnotas_notifications',
+      'Notificações DNOTAS',
       importance: Importance.max,
       priority: Priority.high,
       color: Color(0xFFF44336),
@@ -272,9 +252,8 @@ class BoletoNotificationService {
     // Agendar para 09:00 todos os dias
     const AndroidNotificationDetails androidPlatformChannelSpecifics =
         AndroidNotificationDetails(
-      'daily_check',
-      'Verificação Diária',
-      channelDescription: 'Verificação diária de boletos',
+      'dnotas_notifications',
+      'Notificações DNOTAS',
       importance: Importance.low,
       priority: Priority.low,
     );
@@ -308,9 +287,8 @@ class BoletoNotificationService {
       if (pendingBoletos > 0 || overdueBoletos > 0) {
         const AndroidNotificationDetails androidPlatformChannelSpecifics =
             AndroidNotificationDetails(
-          'weekly_summary',
-          'Resumo Semanal',
-          channelDescription: 'Resumo semanal de boletos',
+          'dnotas_notifications',
+          'Notificações DNOTAS',
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
           color: Color(0xFF8B5CF6),
