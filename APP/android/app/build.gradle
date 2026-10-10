@@ -19,6 +19,8 @@ android {
     ndkVersion = "25.1.8937393"
 
     compileOptions {
+        // flutter_local_notifications 17 exige desugaring (README do plugin, "Gradle setup")
+        coreLibraryDesugaringEnabled true
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
     }
@@ -82,4 +84,9 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // mesma versão usada e indicada pelo flutter_local_notifications 17.2.4
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:1.2.2'
 }

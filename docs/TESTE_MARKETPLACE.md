@@ -7,7 +7,7 @@ Pré-requisitos: NFE_MARKET com o branch `app-marketplace-ajustes` publicado; AP
 3. Aprovar um pedido → vibra, some da lista; no portal web ele aparece como aprovado.
 4. Reprovar → pede confirmação; some da lista.
 5. Modo avião → Aprovar → cartão volta e aparece aviso.
-6. Segurar um cartão → seleção; marcar 2 → “Aprovar selecionados” → somem; chega 1 notificação de resumo.
+6. Segurar um cartão → seleção; marcar 2 → “Aprovar selecionados” → somem; chegam até 2 notificações: a de “aprovado” e o resumo do lote.
 7. Aba Emitidas → tocar numa nota → “Etiqueta + DANFE (10x15)” → abre compartilhar → imprimir/salvar.
 8. “Só DANFE” e “XML” idem.
 9. Nota com “Escolha o serviço” → lista PAC/SEDEX com preço/prazo → “Gerar etiqueta” → PDF; ao voltar o selo vira “Etiqueta pronta”.
