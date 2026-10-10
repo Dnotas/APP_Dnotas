@@ -8,6 +8,13 @@ import '../services/update_debug_service.dart';
 import 'reports_screen.dart';
 import 'chat_screen.dart';
 import 'boletos_screen.dart';
+import '../core/nav/app_navigation.dart';
+import '../core/theme/tokens.dart';
+import '../features/marketplace/data/marketplace_repository.dart';
+import '../features/marketplace/marketplace_dispositivo.dart';
+import '../features/marketplace/push/marketplace_push.dart';
+import '../features/marketplace/ui/marketplace_screen.dart';
+import '../services/notification_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,20 +24,49 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
-  int _currentIndex = 2; // Inicializar com Reports como tela padrão
-  
-  final List<Widget> _screens = [
-    const ChatScreen(),
-    const RequestNFScreen(),
-    const ReportsScreen(),
-    const BoletosScreen(),
-    const SettingsScreen(),
-  ];
+  void Function(Map<String, dynamic> data)? _ouvintePush;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final auth = context.read<AuthProvider>();
+      final nav = context.read<AppNavigation>();
+      final repo = context.read<MarketplaceRepository>();
+      _ouvintePush = (data) {
+        final d = destinoDoPush(data);
+        if (d != null) aplicarDestino(nav, auth, d);
+      };
+      NotificationService.onAbrirPayload = _ouvintePush;
+      MarketplaceDispositivo.registrar(repo, auth.todosCnpjs);
+    });
+  }
+
+  @override
+  void dispose() {
+    if (NotificationService.onAbrirPayload == _ouvintePush) {
+      NotificationService.onAbrirPayload = null;
+    }
+    super.dispose();
+  }
+
+  void _abrirAjustes() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Ajustes')),
+          body: SettingsScreen(onVerificarAtualizacoes: forceCheckForUpdates),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
-    final user = authProvider.currentUser;
+    final nav = context.watch<AppNavigation>();
+    final cnpjAtual = (authProvider.currentCnpj ?? '').replaceAll(RegExp(r'\D'), '');
 
     return Scaffold(
       appBar: AppBar(
@@ -70,49 +106,85 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
         actions: [
           // Seletor de filiais
           const FilialSelector(),
-          const SizedBox(width: 8),
-          // Ícone de notificações
+          // Sino: notas emitidas do Marketplace
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
-            onPressed: () {
-              // TODO: Implementar notificações
-            },
+            tooltip: 'Notas emitidas',
+            onPressed: () => nav.abrirMarketplace(const MarketplaceDestino(aba: MarketplaceAba.emitidas)),
+          ),
+          // Avatar: Ajustes
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Semantics(
+              button: true,
+              label: 'Ajustes',
+              child: InkResponse(
+                onTap: _abrirAjustes,
+                radius: 22,
+                child: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: DnColors.surfaceRaised,
+                  child: Text(
+                    _iniciais(authProvider.currentCompanyName ?? 'DNOTAS'),
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),
-      body: _screens[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        type: BottomNavigationBarType.fixed,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.chat_bubble_outline),
-            label: 'Chat',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.receipt_long),
-            label: 'Solicitar NF',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.folder_outlined),
-            label: 'Relatórios',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.account_balance_wallet),
-            label: 'Boletos',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.settings_outlined),
-            label: 'Configurações',
-          ),
+      body: IndexedStack(
+        index: nav.aba.index,
+        children: [
+          const ChatScreen(),
+          cnpjAtual.isEmpty
+              ? const SizedBox.shrink()
+              : MarketplaceScreen(
+                  cnpj: cnpjAtual,
+                  repo: context.read<MarketplaceRepository>(),
+                  onFalarComContabilidade: () => nav.irPara(AbaApp.chat),
+                ),
+          const ReportsScreen(),
+          const BoletosScreen(),
         ],
+      ),
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          iconTheme: WidgetStateProperty.resolveWith(
+            (s) => IconThemeData(
+              color: s.contains(WidgetState.selected) ? DnColors.textPrimary : DnColors.textSecondary,
+            ),
+          ),
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (s) => TextStyle(
+              fontSize: 12,
+              fontWeight: s.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
+              color: s.contains(WidgetState.selected) ? DnColors.textPrimary : DnColors.textSecondary,
+            ),
+          ),
+        ),
+        child: NavigationBar(
+          selectedIndex: nav.aba.index,
+          onDestinationSelected: (i) => nav.irPara(AbaApp.values[i]),
+          backgroundColor: DnColors.surface,
+          indicatorColor: DnColors.surfaceRaised,
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Chat'),
+            NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Marketplace'),
+            NavigationDestination(icon: Icon(Icons.bar_chart_outlined), label: 'Relatórios'),
+            NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Boletos'),
+          ],
+        ),
       ),
     );
+  }
+
+  static String _iniciais(String nome) {
+    final partes = nome.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (partes.isEmpty) return 'D';
+    final letras = partes.take(2).map((p) => p.characters.first.toUpperCase()).join();
+    return letras;
   }
 
   String _formatCnpj(String cnpj) {
@@ -121,31 +193,11 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
   }
 }
 
-// Telas temporárias - serão implementadas posteriormente
-
-class RequestNFScreen extends StatelessWidget {
-  const RequestNFScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.receipt_long, size: 64, color: Colors.grey),
-          SizedBox(height: 16),
-          Text('Solicitar NF', style: TextStyle(fontSize: 24, color: Colors.grey)),
-          Text('Em breve...', style: TextStyle(color: Colors.grey)),
-        ],
-      ),
-    );
-  }
-}
-
-
-
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.onVerificarAtualizacoes});
+
+  /// Verificação normal de atualização (vem da Home, que tem o UpdateCheckerMixin).
+  final Future<void> Function()? onVerificarAtualizacoes;
 
   @override
   Widget build(BuildContext context) {
@@ -277,10 +329,7 @@ class SettingsScreen extends StatelessWidget {
                 
                 // Se tem atualização, forçar verificação normal também
                 if (hasUpdate) {
-                  final homeState = context.findAncestorStateOfType<_HomeScreenState>();
-                  if (homeState != null) {
-                    await homeState.forceCheckForUpdates();
-                  }
+                  await onVerificarAtualizacoes?.call();
                 }
               }
             },
@@ -307,11 +356,19 @@ class SettingsScreen extends StatelessWidget {
               ),
             );
             
-            if (shouldLogout == true) {
+            if (shouldLogout == true && context.mounted) {
+              final navigator = Navigator.of(context);
+              final nav = context.read<AppNavigation>();
+              await MarketplaceDispositivo.remover(
+                context.read<MarketplaceRepository>(),
+                authProvider.todosCnpjs,
+              );
               await authProvider.signOut();
-              if (context.mounted) {
-                Navigator.pushReplacementNamed(context, '/login');
-              }
+              // A raiz já troca para o login; aqui só fechamos a tela de Ajustes
+              // e deixamos a navegação limpa para o próximo login.
+              nav.consumirDestino();
+              nav.irPara(AbaApp.marketplace);
+              navigator.popUntil((r) => r.isFirst);
             }
           },
           icon: const Icon(Icons.logout),

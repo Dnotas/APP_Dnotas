@@ -11,6 +11,11 @@ import 'providers/auth_provider.dart';
 import 'providers/theme_provider.dart';
 import 'utils/app_theme.dart';
 import 'firebase_options.dart';
+import 'core/nav/app_navigation.dart';
+import 'core/storage/key_value_store.dart';
+import 'features/marketplace/data/marketplace_repository.dart';
+import 'features/marketplace/data/marketplace_session.dart';
+import 'features/marketplace/data/nfe_market_api.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +25,7 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
     
     // Inicializar Supabase
     await SupabaseService.initialize();
@@ -33,8 +39,16 @@ void main() async {
   runApp(const DNotasApp());
 }
 
-class DNotasApp extends StatelessWidget {
+class DNotasApp extends StatefulWidget {
   const DNotasApp({super.key});
+
+  @override
+  State<DNotasApp> createState() => _DNotasAppState();
+}
+
+class _DNotasAppState extends State<DNotasApp> {
+  // Criado uma única vez: o build pode rodar várias vezes (troca de tema etc.).
+  late final Future<void> _inicializacao = _initializeApp();
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +56,8 @@ class DNotasApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => AppNavigation()),
+        Provider(create: (_) => MarketplaceRepository(MarketplaceSession(NfeMarketApi(), SecureKeyValueStore()))),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, child) {
@@ -50,7 +66,7 @@ class DNotasApp extends StatelessWidget {
             theme: AppTheme.darkTheme,
             debugShowCheckedModeBanner: false,
             home: FutureBuilder(
-              future: _initializeApp(),
+              future: _inicializacao,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Scaffold(

@@ -3,7 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'dart:io';
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, kIsWeb;
 import 'package:http/http.dart' as http;
 import '../firebase_options.dart';
 
@@ -13,39 +13,57 @@ class NotificationService {
   static FirebaseMessaging? _firebaseMessaging;
   static String? _fcmToken;
 
+  static const _canalId = 'dnotas_notifications';
+  static const _canalNome = 'Notificações DNOTAS';
+
+  // ---- ponte de navegação: toque numa notificação -> app ---------------------
+
+  static void Function(Map<String, dynamic> data)? _onAbrirPayload;
+  static Map<String, dynamic>? _payloadPendente;
+
+  /// Chamado com o `data` do push quando o usuário toca numa notificação.
+  /// Se o toque chegar antes de haver ouvinte (app aberto pelo push), o payload
+  /// fica guardado e é entregue assim que o ouvinte for definido.
+  static set onAbrirPayload(void Function(Map<String, dynamic> data)? fn) {
+    _onAbrirPayload = fn;
+    final p = _payloadPendente;
+    if (fn != null && p != null) {
+      _payloadPendente = null;
+      fn(p);
+    }
+  }
+
+  static void Function(Map<String, dynamic> data)? get onAbrirPayload => _onAbrirPayload;
+
+  static Map<String, dynamic>? get payloadPendente => _payloadPendente;
+
+  static void _entregar(Map<String, dynamic> data) {
+    final fn = _onAbrirPayload;
+    if (fn == null) {
+      _payloadPendente = data;
+    } else {
+      fn(data);
+    }
+  }
+
+  static void _log(String msg) {
+    if (kDebugMode) debugPrint(msg);
+  }
+
+  // ---- inicialização ---------------------------------------------------------
+
   static Future<void> initialize() async {
-    // Não inicializar notificações na web ou simulador (para debug rápido)
-    if (kIsWeb) {
-      print('Notificações não disponíveis na web');
-      return;
-    }
-    
-    // Skip Firebase em simulador para debug mais rápido
-    bool isSimulator = Platform.isIOS && !kIsWeb;
-    if (isSimulator) {
-      print('⚠️ Simulador detectado - pulando inicialização do Firebase para debug rápido');
-      return;
-    }
-    
-    // Usar Firebase já inicializado
-    try {
-      // Firebase já foi inicializado no main.dart
-      _firebaseMessaging = FirebaseMessaging.instance;
-      await _initializeFCM();
-      print('✅ FCM inicializado usando Firebase existente');
-    } catch (e) {
-      print('❌ Erro ao inicializar FCM: $e');
-      return;
-    }
+    if (kIsWeb) return;
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/ic_launcher');
 
+    // A permissão é pedida uma única vez, pelo FCM (iOS e Android 13+).
     const DarwinInitializationSettings initializationSettingsIOS =
         DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
 
     const InitializationSettings initializationSettings =
@@ -59,30 +77,43 @@ class NotificationService {
       onDidReceiveNotificationResponse: _onNotificationTapped,
     );
 
-    // Solicitar permissões no iOS
-    if (Platform.isIOS) {
-      await _notificationsPlugin
-          .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin>()
-          ?.requestPermissions(
-            alert: true,
-            badge: true,
-            sound: true,
-          );
-    }
+    // Canal de alta importância (Android 8+) antes de qualquer notificação.
+    const canal = AndroidNotificationChannel(
+      _canalId,
+      _canalNome,
+      description: 'Pedidos, etiquetas e mensagens',
+      importance: Importance.high,
+    );
+    await _notificationsPlugin
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(canal);
 
-    // Solicitar permissões no Android 13+
-    if (Platform.isAndroid) {
-      await _notificationsPlugin
-          .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
+    // App aberto por toque numa notificação local (app estava fechado).
+    try {
+      final lancamento = await _notificationsPlugin.getNotificationAppLaunchDetails();
+      final resposta = lancamento?.notificationResponse;
+      if (lancamento?.didNotificationLaunchApp == true && resposta != null) {
+        _onNotificationTapped(resposta);
+      }
+    } catch (_) {}
+
+    try {
+      _firebaseMessaging = FirebaseMessaging.instance;
+      await _initializeFCM();
+    } catch (e) {
+      _log('Erro ao inicializar FCM: $e');
     }
   }
 
-  static Future<void> _onNotificationTapped(NotificationResponse response) async {
-    // TODO: Implementar navegação baseada no payload
-    print('Notification tapped: ${response.payload}');
+  static void _onNotificationTapped(NotificationResponse response) {
+    final payload = response.payload;
+    if (payload == null || payload.isEmpty) return;
+    try {
+      final data = jsonDecode(payload);
+      if (data is Map) _entregar(Map<String, dynamic>.from(data));
+    } catch (_) {
+      // payload antigo em texto puro ('chat', 'reports'...): nada a abrir
+    }
   }
 
   static Future<void> showNotification({
@@ -93,10 +124,9 @@ class NotificationService {
   }) async {
     const AndroidNotificationDetails androidPlatformChannelSpecifics =
         AndroidNotificationDetails(
-      'dnotas_channel',
-      'DNOTAS Notifications',
-      channelDescription: 'Notificações do app DNOTAS',
-      importance: Importance.max,
+      _canalId,
+      _canalNome,
+      importance: Importance.high,
       priority: Priority.high,
       showWhen: true,
     );
@@ -187,7 +217,7 @@ class NotificationService {
   // Verificar se notificações estão habilitadas
   static Future<bool> areNotificationsEnabled() async {
     if (kIsWeb) return false; // Web não suporta notificações locais
-    
+
     if (Platform.isAndroid) {
       final bool? enabled = await _notificationsPlugin
           .resolvePlatformSpecificImplementation<
@@ -201,17 +231,17 @@ class NotificationService {
   // Abrir configurações de notificação
   static Future<void> openNotificationSettings() async {
     if (kIsWeb) return; // Web não suporta
-    
+
     if (Platform.isAndroid) {
       await _notificationsPlugin
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(
             const AndroidNotificationChannel(
-              'dnotas_channel',
-              'DNOTAS Notifications',
-              description: 'Notificações do app DNOTAS',
-              importance: Importance.max,
+              _canalId,
+              _canalNome,
+              description: 'Pedidos, etiquetas e mensagens',
+              importance: Importance.high,
             ),
           );
     }
@@ -220,12 +250,11 @@ class NotificationService {
   // ===============================
   // FIREBASE CLOUD MESSAGING (FCM)
   // ===============================
-  
-  // Inicializar FCM
+
   static Future<void> _initializeFCM() async {
     try {
-      // Solicitar permissões
-      NotificationSettings settings = await _firebaseMessaging!.requestPermission(
+      // iOS e Android 13+ (POST_NOTIFICATIONS) pedem permissão aqui.
+      final settings = await _firebaseMessaging!.requestPermission(
         alert: true,
         announcement: false,
         badge: true,
@@ -234,85 +263,73 @@ class NotificationService {
         provisional: false,
         sound: true,
       );
-      
-      if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-        print('✅ Permissão FCM concedida');
-      } else {
-        print('❌ Permissão FCM negada');
-        return;
-      }
-      
-      // Obter token FCM
-      _fcmToken = await _firebaseMessaging!.getToken();
-      
-      // Se não conseguir token (simulador iOS), criar um para desenvolvimento
-      if (_fcmToken == null) {
-        _fcmToken = 'DEV_TOKEN_iOS_${DateTime.now().millisecondsSinceEpoch}';
-        print('⚠️ Token FCM de desenvolvimento: $_fcmToken');
-      } else {
-        print('🔥 Token FCM real: $_fcmToken');
-      }
-      
-      // Configurar handlers de mensagens
-      _setupFCMHandlers();
-      
+      _log('Permissão de notificações: ${settings.authorizationStatus}');
+
+      // iOS em primeiro plano: o próprio sistema mostra a notificação.
+      await _firebaseMessaging!.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
     } catch (e) {
-      print('❌ Erro ao inicializar FCM: $e');
+      _log('Erro ao pedir permissão de notificações: $e');
+    }
+
+    // Mesmo sem permissão, os toques/aberturas continuam funcionando.
+    _setupFCMHandlers();
+
+    try {
+      // Pode vir nulo (ex.: simulador sem APNs): então apenas não registra.
+      _fcmToken = await _firebaseMessaging!.getToken();
+    } catch (e) {
+      _log('Token FCM indisponível: $e');
     }
   }
-  
-  // Configurar handlers do FCM
+
+  static bool _handlersConfigurados = false;
+
   static void _setupFCMHandlers() {
-    // Mensagens em primeiro plano
+    if (_handlersConfigurados) return;
+    _handlersConfigurados = true;
+
+    // Primeiro plano: no Android mostramos uma notificação local; no iOS o
+    // sistema já apresenta (setForegroundNotificationPresentationOptions).
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      print('📱 FCM - Mensagem em primeiro plano: ${message.notification?.title}');
-      
-      // Mostrar notificação local quando app estiver em primeiro plano
-      if (message.notification != null) {
-        showNotification(
-          id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-          title: message.notification!.title ?? 'DNOTAS',
-          body: message.notification!.body ?? 'Nova notificação',
-          payload: jsonEncode(message.data),
-        );
-      }
+      final notification = message.notification;
+      if (notification == null || !Platform.isAndroid) return;
+      showNotification(
+        id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        title: notification.title ?? 'DNOTAS',
+        body: notification.body ?? 'Nova notificação',
+        payload: jsonEncode(message.data),
+      );
     });
-    
-    // Mensagens quando app está em segundo plano (clique abre o app)
+
+    // App em segundo plano aberto pelo toque.
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      print('📱 FCM - App aberto por notificação: ${message.notification?.title}');
       _handleFCMNavigation(message.data);
     });
-    
-    // Verificar se app foi aberto por notificação (app estava fechado)
+
+    // App fechado aberto pelo toque.
     FirebaseMessaging.instance.getInitialMessage().then((RemoteMessage? message) {
-      if (message != null) {
-        print('📱 FCM - App iniciado por notificação: ${message.notification?.title}');
-        _handleFCMNavigation(message.data);
-      }
-    });
+      if (message != null) _handleFCMNavigation(message.data);
+    }).catchError((_) {});
   }
-  
-  // Tratar navegação baseada nos dados da notificação
+
   static void _handleFCMNavigation(Map<String, dynamic> data) {
-    final String? tipo = data['tipo'];
-    
-    if (tipo == 'relatorio_pronto') {
-      print('🎯 Navegar para relatórios - ID: ${data['relatorio_id']}');
-      // TODO: Implementar navegação
-    }
+    _entregar(data);
   }
-  
+
   // Registrar token FCM no backend
   static Future<void> registerFCMToken(String cnpj) async {
     if (_fcmToken == null) {
-      print('❌ Token FCM não disponível');
+      _log('Token FCM não disponível');
       return;
     }
-    
+
     try {
       const String apiUrl = 'https://api.dnotas.com.br:9999/api/fcm/register';
-      
+
       final response = await http.post(
         Uri.parse(apiUrl),
         headers: {
@@ -324,20 +341,18 @@ class NotificationService {
           'platform': Platform.isAndroid ? 'android' : 'ios',
         }),
       );
-      
-      if (response.statusCode == 200) {
-        print('✅ Token FCM registrado no backend para CNPJ: $cnpj');
-      } else {
-        print('❌ Erro ao registrar token FCM: ${response.statusCode} - ${response.body}');
+
+      if (response.statusCode != 200) {
+        _log('Erro ao registrar token FCM: ${response.statusCode}');
       }
     } catch (e) {
-      print('❌ Erro ao registrar token FCM: $e');
+      _log('Erro ao registrar token FCM: $e');
     }
   }
-  
+
   // Obter token FCM
   static String? get fcmToken => _fcmToken;
-  
+
   // Notificação específica para relatório pronto
   static Future<void> showReportReadyNotification({
     required String reportId,
@@ -359,6 +374,5 @@ class NotificationService {
 // Handler para mensagens em background (deve ser função top-level)
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  // Firebase já está inicializado no main()
-  print('📱 FCM Background: ${message.notification?.title}');
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 }

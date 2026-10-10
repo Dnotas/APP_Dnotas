@@ -7,8 +7,9 @@ import '../services/boleto_notification_service.dart';
 import '../services/webhook_service.dart';
 import '../config/webhook_config.dart';
 import '../models/user_model.dart';
+import '../features/marketplace/marketplace_dispositivo.dart';
 
-class AuthProvider with ChangeNotifier {
+class AuthProvider with ChangeNotifier implements AuthDestino {
   UserModel? _currentUser;
   bool _isLoading = true;
   String? _errorMessage;
@@ -23,6 +24,7 @@ class AuthProvider with ChangeNotifier {
   Map<String, dynamic>? get selectedFilial => _selectedFilial;
   
   /// Retorna o CNPJ atual (matriz ou filial selecionada)
+  @override
   String? get currentCnpj {
     if (_selectedFilial != null) {
       return _selectedFilial!['cnpj'];
@@ -163,6 +165,7 @@ class AuthProvider with ChangeNotifier {
       
       await SupabaseService.signOut();
       _currentUser = null;
+      _selectedFilial = null;
       notifyListeners();
     } catch (e) {
       _errorMessage = 'Erro ao fazer logout: ${e.toString()}';
@@ -280,5 +283,31 @@ class AuthProvider with ChangeNotifier {
   /// Resetar seleção para matriz
   void selectMatriz() {
     selectFilial(null);
+  }
+
+  static String _digitos(String v) => v.replaceAll(RegExp(r'\D'), '');
+
+  /// CNPJs (só dígitos) da matriz e de todas as filiais do cliente, sem repetir.
+  @override
+  List<String> get todosCnpjs {
+    final u = _currentUser;
+    if (u == null) return const [];
+    final lista = <String>[u.cnpj, ...?u.filiais?.map((f) => '${f['cnpj'] ?? ''}')]
+        .map(_digitos)
+        .where((c) => c.isNotEmpty);
+    return lista.toSet().toList();
+  }
+
+  /// Seleciona a matriz ou a filial com esse CNPJ; CNPJ desconhecido é ignorado.
+  @override
+  void selecionarPorCnpj(String cnpj) {
+    final u = _currentUser;
+    if (u == null) return;
+    final alvo = _digitos(cnpj);
+    if (alvo.isEmpty) return;
+    if (alvo == _digitos(u.cnpj)) return selectFilial(null);
+    for (final f in u.filiais ?? const <Map<String, dynamic>>[]) {
+      if (_digitos('${f['cnpj'] ?? ''}') == alvo) return selectFilial(f);
+    }
   }
 }
