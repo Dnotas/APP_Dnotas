@@ -45,8 +45,10 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin {
       NotificationService.onAbrirPayload = _ouvintePush;
       _registrarAparelho(repo, auth, tentarDeNovo: true);
       try {
-        _tokenRefresh = FirebaseMessaging.instance.onTokenRefresh.listen((token) {
-          repo.registrarDispositivo(auth.todosCnpjs, token, MarketplaceDispositivo.plataforma);
+        _tokenRefresh = FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
+          try {
+            await repo.registrarDispositivo(auth.todosCnpjs, token, MarketplaceDispositivo.plataforma);
+          } catch (_) {}
         });
       } catch (_) {}
     });

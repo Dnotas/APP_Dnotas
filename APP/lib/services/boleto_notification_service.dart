@@ -6,6 +6,7 @@ import '../models/boleto.dart';
 import '../services/asaas_service.dart';
 import 'dart:convert';
 import 'notification_service.dart';
+import 'boleto_notification_ids.dart';
 
 class BoletoNotificationService {
   // O plugin é inicializado só no NotificationService (que registra o toque);
@@ -15,6 +16,34 @@ class BoletoNotificationService {
   static Timer? _periodicTimer;
   static const String _lastCheckKey = 'last_boleto_check';
   static const String _notifiedBoletosKey = 'notified_boletos';
+  static const String _shownIdsKey = 'boleto_notification_ids';
+
+  /// Mostra uma notificação de boleto com id da faixa reservada e guarda o id,
+  /// para poder cancelar só as de boletos (o plugin é compartilhado).
+  static Future<void> _mostrar(
+    String chave,
+    String titulo,
+    String corpo,
+    NotificationDetails detalhes, {
+    String? payload,
+  }) async {
+    final id = boletoNotificationId(chave);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      _shownIdsKey,
+      registrarIdBoleto(prefs.getStringList(_shownIdsKey) ?? const [], id),
+    );
+    await _notificationsPlugin.show(id, titulo, corpo, detalhes, payload: payload);
+  }
+
+  /// Cancela apenas as notificações de boletos já mostradas (nunca cancelAll).
+  static Future<void> _cancelarNotificacoesDeBoletos() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final id in idsBoletoParaCancelar(prefs.getStringList(_shownIdsKey) ?? const [])) {
+      await _notificationsPlugin.cancel(id);
+    }
+    await prefs.remove(_shownIdsKey);
+  }
 
   /// Mantido por compatibilidade: o plugin de notificações locais (canal,
   /// permissões e toque) é inicializado pelo NotificationService.
@@ -129,8 +158,8 @@ class BoletoNotificationService {
       iOS: iOSPlatformChannelSpecifics,
     );
 
-    await _notificationsPlugin.show(
-      boleto.id.hashCode,
+    await _mostrar(
+      'new_${boleto.id}',
       '💰 Novo Boleto Disponível',
       '${boleto.valueFormatted} - Vence em ${boleto.dueDateFormatted}',
       platformChannelSpecifics,
@@ -170,8 +199,8 @@ class BoletoNotificationService {
       title = '⏰ Boleto Vence em $days Dias';
     }
 
-    await _notificationsPlugin.show(
-      '${boleto.id}_due_$days'.hashCode,
+    await _mostrar(
+      '${boleto.id}_due_$days',
       title,
       '${boleto.valueFormatted} - ${boleto.description ?? 'Boleto pendente'}',
       platformChannelSpecifics,
@@ -205,8 +234,8 @@ class BoletoNotificationService {
       iOS: iOSPlatformChannelSpecifics,
     );
 
-    await _notificationsPlugin.show(
-      '${boleto.id}_overdue'.hashCode,
+    await _mostrar(
+      '${boleto.id}_overdue',
       '🚨 Boleto Vencido!',
       '${boleto.valueFormatted} - Venceu em ${boleto.dueDateFormatted}',
       platformChannelSpecifics,
@@ -225,7 +254,7 @@ class BoletoNotificationService {
 
   /// Limpar notificações antigas
   static Future<void> clearOldNotifications() async {
-    await _notificationsPlugin.cancelAll();
+    await _cancelarNotificacoesDeBoletos();
     
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_notifiedBoletosKey);
@@ -246,8 +275,8 @@ class BoletoNotificationService {
 
   /// Agendar verificação diária
   static Future<void> scheduleDailyCheck(String userCnpj) async {
-    // Cancelar agendamentos anteriores
-    await _notificationsPlugin.cancelAll();
+    // Cancelar notificações anteriores de boletos (só as deste serviço)
+    await _cancelarNotificacoesDeBoletos();
 
     // Agendar para 09:00 todos os dias
     const AndroidNotificationDetails androidPlatformChannelSpecifics =
@@ -298,8 +327,8 @@ class BoletoNotificationService {
           android: androidPlatformChannelSpecifics,
         );
 
-        await _notificationsPlugin.show(
-          'weekly_summary'.hashCode,
+        await _mostrar(
+          'weekly_summary',
           '📊 Resumo Semanal de Boletos',
           '$pendingBoletos pendentes, $overdueBoletos vencidos',
           platformChannelSpecifics,
