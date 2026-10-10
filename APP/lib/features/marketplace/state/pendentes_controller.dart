@@ -10,9 +10,13 @@ String mensagemDe(Object e) =>
     e is NfeMarketException ? e.mensagem : 'Não foi possível concluir agora. Tente novamente em instantes.';
 
 class PendentesController extends ChangeNotifier {
-  PendentesController(this.repo, this.cnpj);
+  PendentesController(this.repo, this.cnpj, {DateTime Function()? agora}) : _agora = agora ?? DateTime.now;
   final MarketplaceRepository repo;
   final String cnpj;
+  final DateTime Function() _agora;
+
+  /// Quando a última carga foi pedida (para não recarregar à toa ao voltar à aba).
+  DateTime? ultimaCarga;
 
   CargaEstado estado = CargaEstado.carregando;
   List<Pedido> pedidos = [];
@@ -44,6 +48,7 @@ class PendentesController extends ChangeNotifier {
 
   Future<void> carregar() async {
     final g = ++_geracao;
+    ultimaCarga = _agora();
     carregandoMais = false;
     estado = CargaEstado.carregando;
     mensagemErro = null;

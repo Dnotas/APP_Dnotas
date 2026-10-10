@@ -1,4 +1,5 @@
 // APP/test/features/marketplace/widgets_test.dart
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -9,6 +10,7 @@ import 'package:dnotas_app/features/marketplace/data/marketplace_repository.dart
 import 'package:dnotas_app/features/marketplace/data/marketplace_session.dart';
 import 'package:dnotas_app/features/marketplace/data/models.dart';
 import 'package:dnotas_app/features/marketplace/data/nfe_market_api.dart';
+import 'package:dnotas_app/features/marketplace/ui/compartilhar.dart';
 import 'package:dnotas_app/features/marketplace/ui/marketplace_screen.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/pedido_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/nota_card.dart';
@@ -18,8 +20,10 @@ Widget wrap(Widget w) => MaterialApp(theme: ThemeData.dark(), home: Scaffold(bod
 
 class _RepoFalso extends MarketplaceRepository {
   _RepoFalso({this.indisponivel = false}) : super(MarketplaceSession(NfeMarketApi(), MemoryKeyValueStore()));
-  final bool indisponivel;
+  bool indisponivel;
   final decisoes = <String>[];
+  int cargasPendentes = 0;
+  int cargasEmitidas = 0;
 
   @override
   Future<void> decidir(String cnpj, Pedido p, {required bool aprovar}) async =>
@@ -27,6 +31,7 @@ class _RepoFalso extends MarketplaceRepository {
 
   @override
   Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30}) async {
+    cargasPendentes++;
     if (indisponivel) throw NfeMarketException.de(NfeMarketErro.indisponivel);
     return PaginaPedidos.fromJson({
       'total': 1,
@@ -42,8 +47,10 @@ class _RepoFalso extends MarketplaceRepository {
   final servicosPedidos = <String?>[];
 
   @override
-  Future<List<NotaEmitida>> emitidas(String cnpj, {int dias = 15}) async =>
-      soEm90Dias && dias != 90 ? [] : notas;
+  Future<List<NotaEmitida>> emitidas(String cnpj, {int dias = 15}) async {
+    cargasEmitidas++;
+    return soEm90Dias && dias != 90 ? [] : notas;
+  }
 
   @override
   Future<Documento> documento(String cnpj, int idNfe, DocumentoTipo tipo, {String? servicoId}) async {
@@ -116,6 +123,14 @@ void main() {
     expect(find.text('Recurso ainda não disponível para sua conta'), findsOneWidget);
     await t.tap(find.text('Falar com a contabilidade'));
     expect(chamou, isTrue);
+    expect(find.text('Tentar novamente'), findsNothing);
+  });
+
+  testWidgets('IndisponivelView oferece Tentar novamente', (t) async {
+    var tentou = false;
+    await t.pumpWidget(wrap(IndisponivelView(onFalarComContabilidade: () {}, onTentarNovamente: () => tentou = true)));
+    await t.tap(find.text('Tentar novamente'));
+    expect(tentou, isTrue);
   });
 
   Widget tela(MarketplaceRepository repo, [AppNavigation? nav]) => ChangeNotifierProvider<AppNavigation>.value(
@@ -226,5 +241,138 @@ void main() {
     await t.pump(const Duration(milliseconds: 100));
     // o compartilhamento falha no ambiente de teste (sem plugin), mas o pedido já saiu com o serviço
     expect(repo.servicosPedidos, ['03220']);
+  });
+
+  // ---- atualização: push em primeiro plano, abrir a aba, voltar ao app --------
+
+  Future<void> assentar(WidgetTester t) async {
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('Tentar novamente esquece o token guardado e recarrega', (t) async {
+    final repo = _RepoFalso(indisponivel: true);
+    await repo.session.store.write('nfe_market_token_12345678000199', 'velho');
+    await t.pumpWidget(tela(repo));
+    await assentar(t);
+    expect(find.text('Recurso ainda não disponível para sua conta'), findsOneWidget);
+
+    repo.indisponivel = false; // a contabilidade ativou a conta
+    await t.tap(find.text('Tentar novamente'));
+    await assentar(t);
+    expect(await repo.session.store.read('nfe_market_token_12345678000199'), isNull);
+    expect(find.text('João Souza'), findsOneWidget);
+    expect(find.text('Recurso ainda não disponível para sua conta'), findsNothing);
+  });
+
+  testWidgets('push em primeiro plano recarrega só a lista correspondente', (t) async {
+    final repo = _RepoFalso();
+    final pushes = StreamController<Map<String, dynamic>>.broadcast();
+    addTearDown(pushes.close);
+    await t.pumpWidget(ChangeNotifierProvider<AppNavigation>.value(
+      value: AppNavigation(),
+      child: MaterialApp(
+        theme: ThemeData.dark(),
+        home: MarketplaceScreen(
+            cnpj: '12345678000199', repo: repo, onFalarComContabilidade: () {}, pushEmPrimeiroPlano: pushes.stream),
+      ),
+    ));
+    await assentar(t);
+    expect([repo.cargasPendentes, repo.cargasEmitidas], [1, 1]);
+
+    pushes.add({'tipo': 'aprovado', 'cnpj': '12.345.678/0001-99'});
+    await assentar(t);
+    expect([repo.cargasPendentes, repo.cargasEmitidas], [2, 1]);
+
+    for (final tipo in ['etiqueta_pronta', 'escolher_servico', 'lote_resumo']) {
+      pushes.add({'tipo': tipo}); // sem cnpj: vale para a filial atual
+      await assentar(t);
+    }
+    expect([repo.cargasPendentes, repo.cargasEmitidas], [2, 4]);
+
+    // outra filial ou outra área do app: nada recarrega
+    pushes.add({'tipo': 'aprovado', 'cnpj': '99999999000199'});
+    pushes.add({'tipo': 'relatorio_pronto'});
+    await assentar(t);
+    expect([repo.cargasPendentes, repo.cargasEmitidas], [2, 4]);
+  });
+
+  testWidgets('abrir a aba e voltar ao app recarregam a lista visível só depois de 60 s', (t) async {
+    final repo = _RepoFalso();
+    final nav = AppNavigation();
+    var agora = DateTime(2026, 10, 9, 10);
+    await t.pumpWidget(ChangeNotifierProvider<AppNavigation>.value(
+      value: nav,
+      child: MaterialApp(
+        theme: ThemeData.dark(),
+        home: MarketplaceScreen(
+            cnpj: '12345678000199', repo: repo, onFalarComContabilidade: () {}, agora: () => agora),
+      ),
+    ));
+    await assentar(t);
+    expect([repo.cargasPendentes, repo.cargasEmitidas], [1, 1]);
+
+    Future<void> voltarAoApp() async {
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await assentar(t);
+    }
+
+    Future<void> sairEVoltarParaAAba() async {
+      nav.irPara(AbaApp.chat);
+      await t.pump();
+      nav.irPara(AbaApp.marketplace);
+      await assentar(t);
+    }
+
+    // carga recente: nada acontece
+    agora = agora.add(const Duration(seconds: 30));
+    await voltarAoApp();
+    await sairEVoltarParaAAba();
+    expect([repo.cargasPendentes, repo.cargasEmitidas], [1, 1]);
+
+    // carga antiga: voltar ao app recarrega só a lista visível (Pendentes)
+    agora = agora.add(const Duration(seconds: 31));
+    await voltarAoApp();
+    expect([repo.cargasPendentes, repo.cargasEmitidas], [2, 1]);
+
+    // em outra aba do app, voltar ao app não recarrega o Marketplace
+    agora = agora.add(const Duration(seconds: 61));
+    nav.irPara(AbaApp.chat);
+    await t.pump();
+    await voltarAoApp();
+    expect([repo.cargasPendentes, repo.cargasEmitidas], [2, 1]);
+
+    // abrir a aba recarrega
+    nav.irPara(AbaApp.marketplace);
+    await assentar(t);
+    expect([repo.cargasPendentes, repo.cargasEmitidas], [3, 1]);
+
+    // com Emitidas visível, é ela que recarrega
+    await t.tap(find.text('Emitidas'));
+    await assentar(t);
+    agora = agora.add(const Duration(seconds: 61));
+    await sairEVoltarParaAAba();
+    expect([repo.cargasPendentes, repo.cargasEmitidas], [3, 2]);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  });
+
+  testWidgets('baixar Etiqueta + DANFE recarrega as emitidas; Só DANFE não', (t) async {
+    compartilharParaTeste = (_) async {};
+    addTearDown(() => compartilharParaTeste = null);
+    final repo = await abrirComDestino(t, AcaoNota.downloads);
+    final antes = repo.cargasEmitidas;
+
+    await t.tap(find.text('Etiqueta + DANFE (10x15)'));
+    await assentar(t);
+    expect(find.text('Etiqueta + DANFE (10x15)'), findsNothing); // sheet fechou
+    expect(repo.cargasEmitidas, antes + 1);
+
+    await t.tap(find.text('Fulano').first);
+    await assentar(t);
+    await t.tap(find.text('Só DANFE'));
+    await assentar(t);
+    expect(repo.cargasEmitidas, antes + 1);
   });
 }

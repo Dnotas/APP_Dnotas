@@ -11,16 +11,25 @@ import 'sheet_base.dart';
 
 /// Resultado do sheet de downloads: o que fazer depois que ele fecha.
 class _Saida {
-  const _Saida.servico([this.cotacoes]) : erro = null;
-  const _Saida.erro(String this.erro) : cotacoes = null;
+  const _Saida.servico([this.cotacoes]) : erro = null, recarregar = false;
+  const _Saida.erro(String this.erro) : cotacoes = null, recarregar = false;
+  const _Saida.recarregar() : cotacoes = null, erro = null, recarregar = true;
   final List<Cotacao>? cotacoes;
   final String? erro;
+  final bool recarregar;
 }
 
-/// Abre os downloads da nota. Encaminha para a escolha de serviço ou mostra erro quando preciso.
+/// Abre os downloads da nota. Encaminha para a escolha de serviço ou mostra erro quando preciso;
+/// depois de baixar Etiqueta + DANFE, recarrega as emitidas.
 Future<void> abrirDownloads(BuildContext context, NotaEmitida nota, EmitidasController controller) async {
   final saida = await abrirSheet<_Saida>(context, (_) => DownloadsSheet(nota: nota, controller: controller));
-  if (saida == null || !context.mounted) return;
+  if (saida == null) return;
+  if (saida.recarregar) {
+    // etiqueta gerada agora: atualiza o selo da nota (como no seletor de serviço)
+    await controller.carregar();
+    return;
+  }
+  if (!context.mounted) return;
   if (saida.erro != null) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saida.erro!)));
     return;
@@ -48,6 +57,7 @@ class _DownloadsSheetState extends State<DownloadsSheet> {
     try {
       final doc = await widget.controller.baixar(widget.nota.id, tipo);
       await compartilharDocumento(doc, origem: origem);
+      if (tipo == DocumentoTipo.etiquetaDanfe) saida = const _Saida.recarregar();
     } on NfeMarketException catch (e) {
       saida = e.tipo == NfeMarketErro.servicoIndefinido ? _Saida.servico(e.cotacoes) : _Saida.erro(e.mensagem);
     } catch (e) {

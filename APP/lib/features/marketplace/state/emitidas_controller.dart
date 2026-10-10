@@ -6,9 +6,13 @@ import '../data/nfe_market_api.dart';
 import 'pendentes_controller.dart' show CargaEstado, mensagemDe;
 
 class EmitidasController extends ChangeNotifier {
-  EmitidasController(this.repo, this.cnpj);
+  EmitidasController(this.repo, this.cnpj, {DateTime Function()? agora}) : _agora = agora ?? DateTime.now;
   final MarketplaceRepository repo;
   final String cnpj;
+  final DateTime Function() _agora;
+
+  /// Quando a última carga foi pedida (para não recarregar à toa ao voltar à aba).
+  DateTime? ultimaCarga;
 
   CargaEstado estado = CargaEstado.carregando;
   List<NotaEmitida> notas = [];
@@ -32,6 +36,7 @@ class EmitidasController extends ChangeNotifier {
 
   Future<void> carregar() async {
     final g = ++_geracao;
+    ultimaCarga = _agora();
     estado = CargaEstado.carregando;
     mensagemErro = null;
     notifyListeners();

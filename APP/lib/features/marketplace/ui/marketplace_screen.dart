@@ -20,35 +20,118 @@ class MarketplaceScreen extends StatefulWidget {
     required this.cnpj,
     required this.repo,
     required this.onFalarComContabilidade,
+    this.pushEmPrimeiroPlano,
+    this.agora = DateTime.now,
   });
   final String cnpj;
   final MarketplaceRepository repo;
   final VoidCallback onFalarComContabilidade;
 
+  /// `data` de cada push recebido com o app aberto; recarrega a lista correspondente.
+  final Stream<Map<String, dynamic>>? pushEmPrimeiroPlano;
+
+  /// Relógio (trocado nos testes).
+  final DateTime Function() agora;
+
+  /// Ao abrir a aba ou voltar ao app, só recarrega se a última carga for mais antiga que isto.
+  static const validadeDaCarga = Duration(seconds: 60);
+
   @override
   State<MarketplaceScreen> createState() => _MarketplaceScreenState();
 }
 
-class _MarketplaceScreenState extends State<MarketplaceScreen> {
+class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindingObserver {
   late PendentesController _pendentes;
   late EmitidasController _emitidas;
   MarketplaceAba _aba = MarketplaceAba.pendentes;
   bool _destinoAgendado = false;
+  StreamSubscription<Map<String, dynamic>>? _pushes;
+  AbaApp? _abaAppAnterior;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _criarControllers();
+    _ouvirPushes();
   }
 
   void _criarControllers() {
-    _pendentes = PendentesController(widget.repo, widget.cnpj)..carregar();
-    _emitidas = EmitidasController(widget.repo, widget.cnpj)..carregar();
+    _pendentes = PendentesController(widget.repo, widget.cnpj, agora: widget.agora)..carregar();
+    _emitidas = EmitidasController(widget.repo, widget.cnpj, agora: widget.agora)..carregar();
+  }
+
+  void _ouvirPushes() {
+    _pushes?.cancel();
+    _pushes = widget.pushEmPrimeiroPlano?.listen(_aoReceberPush);
+  }
+
+  // ---- atualização sem polling: push recebido, abrir a aba, voltar ao app -----
+
+  /// Push com o app aberto: recarrega a lista que ele afeta.
+  void _aoReceberPush(Map<String, dynamic> data) {
+    if (!mounted) return;
+    final cnpj = data['cnpj']?.toString() ?? '';
+    if (cnpj.isNotEmpty && _digitos(cnpj) != _digitos(widget.cnpj)) return;
+    switch (data['tipo']) {
+      case 'aprovado':
+        final pe = _pendentes;
+        // não derruba a seleção nem uma aprovação em lote em andamento
+        if (pe.estado != CargaEstado.carregando && !pe.selecionando && !pe.aprovandoLote) pe.carregar();
+      case 'etiqueta_pronta' || 'escolher_servico' || 'lote_resumo':
+        if (_emitidas.estado != CargaEstado.carregando) _emitidas.carregar();
+    }
+  }
+
+  /// Recarrega a lista visível se a última carga já passou da validade.
+  void _recarregarVisivelSeAntiga() {
+    if (!mounted) return;
+    final agora = widget.agora();
+    bool antiga(DateTime? ultima) =>
+        ultima == null || agora.difference(ultima) >= MarketplaceScreen.validadeDaCarga;
+    if (_aba == MarketplaceAba.pendentes) {
+      final pe = _pendentes;
+      if (pe.estado == CargaEstado.carregando || pe.selecionando || pe.aprovandoLote) return;
+      if (antiga(pe.ultimaCarga)) pe.carregar();
+    } else {
+      final em = _emitidas;
+      if (em.estado == CargaEstado.carregando) return;
+      if (antiga(em.ultimaCarga)) em.carregar();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    if (context.read<AppNavigation>().aba != AbaApp.marketplace) return;
+    _recarregarVisivelSeAntiga();
+  }
+
+  /// Chamado a cada build com a aba atual do app: detecta a entrada na aba Marketplace.
+  void _observarAbaDoApp(AppNavigation nav) {
+    final anterior = _abaAppAnterior;
+    _abaAppAnterior = nav.aba;
+    if (anterior == null || anterior == nav.aba || nav.aba != AbaApp.marketplace) return;
+    // com destino de push pendente, quem recarrega é o próprio destino
+    if (nav.destinoPendente != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _recarregarVisivelSeAntiga());
+  }
+
+  /// "Tentar novamente" do estado indisponível: esquece o token guardado e refaz o login.
+  Future<void> _tentarNovamente() async {
+    final pe = _pendentes;
+    final em = _emitidas;
+    try {
+      await widget.repo.session.esquecer(widget.cnpj);
+    } catch (_) {}
+    if (!mounted || pe != _pendentes || em != _emitidas) return;
+    await Future.wait([pe.carregar(), em.carregar()]);
   }
 
   @override
   void didUpdateWidget(MarketplaceScreen old) {
     super.didUpdateWidget(old);
+    if (old.pushEmPrimeiroPlano != widget.pushEmPrimeiroPlano) _ouvirPushes();
     if (old.cnpj == widget.cnpj) return;
     final antigos = [_pendentes, _emitidas];
     _criarControllers();
@@ -62,6 +145,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pushes?.cancel();
     _pendentes.dispose();
     _emitidas.dispose();
     super.dispose();
@@ -137,7 +222,9 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    _agendarDestino(context.watch<AppNavigation>());
+    final nav = context.watch<AppNavigation>();
+    _observarAbaDoApp(nav);
+    _agendarDestino(nav);
     final dur = duracaoMovimento(context, const Duration(milliseconds: 200));
 
     return MultiProvider(
@@ -158,6 +245,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                   ? IndisponivelView(
                       key: const ValueKey('indisponivel'),
                       onFalarComContabilidade: widget.onFalarComContabilidade,
+                      onTentarNovamente: _tentarNovamente,
                     )
                   : Column(
                       key: const ValueKey('conteudo'),

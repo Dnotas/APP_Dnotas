@@ -3,8 +3,11 @@ import '../../../../core/theme/tokens.dart';
 import 'estilo.dart';
 
 class IndisponivelView extends StatelessWidget {
-  const IndisponivelView({super.key, required this.onFalarComContabilidade});
+  const IndisponivelView({super.key, required this.onFalarComContabilidade, this.onTentarNovamente});
   final VoidCallback onFalarComContabilidade;
+
+  /// Refaz o login no NFE_MARKET e recarrega (a conta pode ter sido ativada).
+  final VoidCallback? onTentarNovamente;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -32,6 +35,17 @@ class IndisponivelView extends StatelessWidget {
                 style: estiloPrimario(altura: 48),
                 child: const Text('Falar com a contabilidade'),
               ),
+              if (onTentarNovamente != null) ...[
+                const SizedBox(height: DnSpace.sm),
+                TextButton(
+                  onPressed: onTentarNovamente,
+                  style: TextButton.styleFrom(
+                    foregroundColor: DnColors.textSecondary,
+                    minimumSize: const Size(88, 48),
+                  ),
+                  child: const Text('Tentar novamente'),
+                ),
+              ],
             ],
           ),
         ),
