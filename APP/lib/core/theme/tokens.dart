@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 
 class DnColors {
-  static const bg = Color(0xFF0A0A0A);
-  static const surface = Color(0xFF141414);
-  static const surfaceRaised = Color(0xFF1C1C1C);
-  static const border = Color(0xFF262626);
+  static const bg = Color(0xFF121212);
+  static const surface = Color(0xFF1E1E1E);
+  static const surfaceRaised = Color(0xFF2A2A2A);
+  static const border = Color(0xFF424242);
   static const textPrimary = Color(0xFFFFFFFF);
-  static const textSecondary = Color(0xFF8A8A8A);
+  static const textSecondary = Color(0xFF9E9E9E);
   static const action = Color(0xFFFFFFFF);
-  static const onAction = Color(0xFF0A0A0A);
-  static const success = Color(0xFF3DDC84);
-  static const danger = Color(0xFFFF5C5C);
-  static const warning = Color(0xFFF5B94A);
+  static const onAction = Color(0xFF000000);
+  static const success = Color(0xFF4CAF50);
+  static const danger = Color(0xFFF44336);
+  static const warning = Color(0xFFFF9800);
 }
 
 class DnRadius {
