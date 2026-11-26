@@ -15,6 +15,8 @@ import 'package:dnotas_app/features/marketplace/ui/marketplace_screen.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/pedido_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/nota_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/devolucao_card.dart';
+import 'package:dnotas_app/features/marketplace/ui/sheets/confirmar_devolucao_sheet.dart';
+import 'package:dnotas_app/features/marketplace/ui/widgets/estilo.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/indisponivel_view.dart';
 
 Widget wrap(Widget w) => MaterialApp(theme: ThemeData.dark(), home: Scaffold(body: SingleChildScrollView(child: w)));
@@ -76,10 +78,20 @@ class _RepoFalso extends MarketplaceRepository {
   @override
   Future<List<Cotacao>> cotacoes(String cnpj, int idNfe) async => [];
 
+  List<DevolucaoPendente> devolucoes = [];
+  ResultadoDevolucao resultadoDevolucao = ResultadoDevolucao();
+  final decisoesDevolucao = <String>[];
+
   @override
   Future<List<DevolucaoPendente>> devolucoesPendentes(String cnpj) async {
     if (indisponivel) throw NfeMarketException.de(NfeMarketErro.indisponivel);
-    return [];
+    return devolucoes;
+  }
+
+  @override
+  Future<ResultadoDevolucao> decidirDevolucao(String cnpj, int id, {required bool aprovar}) async {
+    decisoesDevolucao.add('$id:$aprovar');
+    return resultadoDevolucao;
   }
 
   @override
@@ -282,6 +294,41 @@ void main() {
     }
   }
 
+  Future<void> _irParaDevolucoes(WidgetTester t, _RepoFalso repo) async {
+    final nav = AppNavigation()..abrirMarketplace(const MarketplaceDestino(aba: MarketplaceAba.devolucoes));
+    await t.pumpWidget(tela(repo, nav));
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('Devoluções: pede confirmação antes de decidir e avisa o nnf/serie ao aprovar', (t) async {
+    final d = DevolucaoPendente.fromJson({
+      'ID': 5, 'ID_NFE_ORIGINAL': 447, 'ID_PEDIDO': '900', 'MARKETPLACE': 'SHOPEE', 'STATUS': 'AGUARDANDO',
+      'NNF': '447', 'SERIE': '1',
+    });
+    final repo = _RepoFalso()
+      ..devolucoes = [d]
+      ..resultadoDevolucao = ResultadoDevolucao(nnf: '900', serie: '1');
+    await _irParaDevolucoes(t, repo);
+
+    await t.tap(find.text('Aprovar e emitir'));
+    await t.pumpAndSettle();
+    expect(find.text('Aprovar e emitir a devolução?'), findsOneWidget);
+    await t.tap(find.text('Cancelar'));
+    await t.pumpAndSettle();
+    expect(repo.decisoesDevolucao, isEmpty);
+    expect(find.byType(ConfirmarDevolucaoSheet), findsNothing);
+
+    await t.tap(find.text('Aprovar e emitir'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Aprovar e emitir').last);
+    await t.pumpAndSettle();
+
+    expect(repo.decisoesDevolucao, ['5:true']);
+    expect(find.textContaining('900/1'), findsOneWidget);
+  });
+
   testWidgets('Emitidas: filtro por marketplace chama mudarMarketplace', (t) async {
     final repo = _RepoFalso()..notas = [nota('pronta')];
     await _irParaEmitidas(t, repo);
@@ -357,6 +404,25 @@ void main() {
     expect(repo.ultimoPacoteLote, {'peso': 0.333, 'altura': 10, 'largura': 20, 'comprimento': 30});
     expect(find.text('Gerar e compartilhar'), findsNothing);
     expect(find.textContaining('2: falhou'), findsOneWidget);
+  });
+
+  testWidgets('Emitidas: falha ao compartilhar não trava a sheet', (t) async {
+    compartilharParaTeste = (_) async => throw Exception('sem espaço em disco');
+    addTearDown(() => compartilharParaTeste = null);
+    final n1 = NotaEmitida.fromJson({'ID': 1, 'NNF': '1', 'MARKETPLACE': 'SHOPEE', 'DESTINATARIO': 'Um', 'VNF': 1, 'etiquetaStatus': 'nao_iniciada'});
+    final repo = _RepoFalso()..notas = [n1];
+    await _irParaEmitidas(t, repo);
+
+    await t.longPress(find.text('Um'));
+    await t.pump();
+    await t.tap(find.text('Imprimir selecionadas'));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Gerar e compartilhar'));
+    await t.pumpAndSettle();
+
+    // a sheet não deve ficar travada com o spinner girando pra sempre
+    expect(find.byType(SpinnerPequeno), findsNothing);
   });
 
   Future<_RepoFalso> abrirComDestino(WidgetTester t, AcaoNota acao,

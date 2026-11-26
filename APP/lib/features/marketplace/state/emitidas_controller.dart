@@ -60,6 +60,7 @@ class EmitidasController extends ChangeNotifier {
       notas = pg.notas;
       total = pg.total;
       marketplaces = pg.marketplaces;
+      selecionados.clear();
       estado = notas.isEmpty ? CargaEstado.vazio : CargaEstado.pronto;
     } on NfeMarketException catch (e) {
       if (g != _geracao) return;
@@ -126,6 +127,7 @@ class EmitidasController extends ChangeNotifier {
   }
 
   Future<String?> imprimirSelecionadas({String formato = '10x15', Map<String, num>? pacote}) async {
+    ultimoDocumentoGerado = null;
     if (imprimindoLote) return null;
     final ids = {...selecionados};
     if (ids.isEmpty) return null;

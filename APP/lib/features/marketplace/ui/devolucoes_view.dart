@@ -4,6 +4,7 @@ import '../../../core/theme/tokens.dart';
 import '../data/models.dart';
 import '../state/devolucoes_controller.dart';
 import '../state/pendentes_controller.dart' show CargaEstado, mensagemDe;
+import 'sheets/confirmar_devolucao_sheet.dart';
 import 'widgets/devolucao_card.dart';
 import 'widgets/estado_view.dart';
 import 'widgets/skeleton_list.dart';
@@ -28,8 +29,15 @@ class _DevolucoesViewState extends State<DevolucoesView> {
       ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(msg)));
 
   Future<void> _decidir(DevolucoesController c, DevolucaoPendente d, {required bool aprovar}) async {
+    final ok = await confirmarDevolucao(context, d, aprovar: aprovar);
+    if (!ok || !mounted) return;
     final msg = await c.decidir(d, aprovar: aprovar);
-    if (msg != null && mounted) _avisar(msg);
+    if (!mounted) return;
+    if (msg != null) {
+      _avisar(msg);
+    } else if (aprovar && c.ultimoResultado != null) {
+      _avisar('NF-e ${c.ultimoResultado!.nnf}/${c.ultimoResultado!.serie} emitida');
+    }
   }
 
   @override

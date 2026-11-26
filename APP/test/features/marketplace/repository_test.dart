@@ -148,12 +148,19 @@ void main() {
     expect(lista.single.id, 5);
   });
 
-  test('decidirDevolucao aprovar/rejeitar', () async {
-    final (repo, a) = montar((r) => respJson(200, {'ok': true}));
-    await repo.decidirDevolucao(cnpj, 5, aprovar: true);
+  test('decidirDevolucao aprovar devolve nnf/serie da nota emitida', () async {
+    final (repo, a) = montar((r) => respJson(200, {'id': 900, 'nnf': '900', 'serie': '1', 'chnfe': 'x', 'status': 'AUTORIZADO'}));
+    final res = await repo.decidirDevolucao(cnpj, 5, aprovar: true);
     expect(a.chamadas.last.path, endsWith('/devolucoes/5/aprovar'));
-    await repo.decidirDevolucao(cnpj, 5, aprovar: false);
+    expect(res.nnf, '900');
+    expect(res.serie, '1');
+  });
+
+  test('decidirDevolucao rejeitar não tem nnf/serie', () async {
+    final (repo, a) = montar((r) => respJson(200, {'ok': true}));
+    final res = await repo.decidirDevolucao(cnpj, 5, aprovar: false);
     expect(a.chamadas.last.path, endsWith('/devolucoes/5/rejeitar'));
+    expect(res.nnf, isNull);
   });
 
   test('imprimirLote manda ids, formato e pacote padrao', () async {

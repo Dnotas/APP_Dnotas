@@ -33,6 +33,7 @@ class FakeRepo extends MarketplaceRepository {
   Object? erroDevolucoes;
   Object? erroDecidirDevolucao;
   final decisoesDevolucao = <String>[];
+  ResultadoDevolucao resultadoDevolucao = ResultadoDevolucao();
 
   @override
   Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30}) async {
@@ -65,9 +66,10 @@ class FakeRepo extends MarketplaceRepository {
   }
 
   @override
-  Future<void> decidirDevolucao(String cnpj, int id, {required bool aprovar}) async {
+  Future<ResultadoDevolucao> decidirDevolucao(String cnpj, int id, {required bool aprovar}) async {
     if (erroDecidirDevolucao != null) throw erroDecidirDevolucao!;
     decisoesDevolucao.add('$id:$aprovar');
+    return resultadoDevolucao;
   }
 
   @override
@@ -265,6 +267,17 @@ void main() {
     expect(r.ultimaPaginaEmitidas, 1);
   });
 
+  test('emitidas: carregar limpa a seleção (evita imprimir notas fora da tela)', () async {
+    final r = FakeRepo()..notas = [nt(1), nt(2)];
+    final c = EmitidasController(r, '1');
+    await c.carregar();
+    c.alternarSelecao(c.notas[0]);
+    expect(c.selecionando, isTrue);
+    await c.mudarMarketplace('SHOPEE');
+    expect(c.selecionando, isFalse);
+    expect(c.selecionados, isEmpty);
+  });
+
   test('emitidas: mudarBusca recarrega do zero', () async {
     final r = FakeRepo()..notas = [nt(1)];
     final c = EmitidasController(r, '1');
@@ -301,6 +314,19 @@ void main() {
     expect(erro, isNotNull);
     expect(c.selecionando, isTrue);
     expect(c.selecionados, {c.notas[0].id});
+  });
+
+  test('emitidas: imprimirSelecionadas zera o documento anterior quando nada é feito', () async {
+    final r = FakeRepo()..notas = [nt(1)];
+    final c = EmitidasController(r, '1');
+    await c.carregar();
+    c.alternarSelecao(c.notas[0]);
+    await c.imprimirSelecionadas();
+    expect(c.ultimoDocumentoGerado, isNotNull);
+    // sem seleção: a guarda de "nada selecionado" não deve deixar o documento antigo passando por novo
+    final erro = await c.imprimirSelecionadas();
+    expect(erro, isNull);
+    expect(c.ultimoDocumentoGerado, isNull);
   });
 
   test('emitidas: resposta de carregarMais antiga é descartada ao mudar o filtro no meio', () async {
@@ -395,6 +421,25 @@ void main() {
     expect(erro, isNull);
     expect(c.pendentes.map((d) => d.id), [6]);
     expect(r.decisoesDevolucao, ['5:true']);
+  });
+
+  test('devolucoes: aprovar expõe o nnf/serie da nota emitida', () async {
+    final r = FakeRepo()
+      ..devolucoes = [dev(5)]
+      ..resultadoDevolucao = ResultadoDevolucao(nnf: '900', serie: '1');
+    final c = DevolucoesController(r, '1');
+    await c.carregar();
+    await c.decidir(dev(5), aprovar: true);
+    expect(c.ultimoResultado?.nnf, '900');
+    expect(c.ultimoResultado?.serie, '1');
+  });
+
+  test('devolucoes: rejeitar não expõe nnf/serie', () async {
+    final r = FakeRepo()..devolucoes = [dev(5)];
+    final c = DevolucoesController(r, '1');
+    await c.carregar();
+    await c.decidir(dev(5), aprovar: false);
+    expect(c.ultimoResultado, isNull);
   });
 
   test('devolucoes: lista vazia → vazio', () async {

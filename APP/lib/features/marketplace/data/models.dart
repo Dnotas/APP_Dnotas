@@ -160,6 +160,15 @@ class DevolucaoPendente {
       );
 }
 
+class ResultadoDevolucao {
+  ResultadoDevolucao({this.nnf, this.serie});
+  final String? nnf;
+  final String? serie;
+
+  factory ResultadoDevolucao.fromJson(Map<String, dynamic> j) =>
+      ResultadoDevolucao(nnf: _s(j['nnf']), serie: _s(j['serie']));
+}
+
 class PaginaEmitidas {
   PaginaEmitidas({required this.total, required this.notas, required this.marketplaces});
   final int total;

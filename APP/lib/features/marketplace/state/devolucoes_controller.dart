@@ -17,6 +17,7 @@ class DevolucoesController extends ChangeNotifier {
   CargaEstado estado = CargaEstado.carregando;
   List<DevolucaoPendente> pendentes = [];
   String? mensagemErro;
+  ResultadoDevolucao? ultimoResultado;
   int _geracao = 0;
   bool _descartado = false;
 
@@ -56,6 +57,7 @@ class DevolucoesController extends ChangeNotifier {
   }
 
   Future<String?> decidir(DevolucaoPendente d, {required bool aprovar}) async {
+    ultimoResultado = null;
     final i = pendentes.indexWhere((x) => x.id == d.id);
     if (i < 0) return null;
     pendentes = [...pendentes]..removeAt(i);
@@ -63,7 +65,8 @@ class DevolucoesController extends ChangeNotifier {
     final g = _geracao;
     notifyListeners();
     try {
-      await repo.decidirDevolucao(cnpj, d.id, aprovar: aprovar);
+      final resultado = await repo.decidirDevolucao(cnpj, d.id, aprovar: aprovar);
+      if (aprovar && g == _geracao) ultimoResultado = resultado;
       return null;
     } catch (e) {
       if (g != _geracao) return mensagemDe(e);

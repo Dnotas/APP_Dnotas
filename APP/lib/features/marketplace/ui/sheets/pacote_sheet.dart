@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../data/marketplace_repository.dart';
 import '../../state/emitidas_controller.dart';
+import '../../state/pendentes_controller.dart' show mensagemDe;
 import '../compartilhar.dart';
 import '../widgets/estilo.dart';
 import 'sheet_base.dart';
@@ -18,11 +19,14 @@ class _SaidaPacote {
 
 /// Abre o sheet de impressão em lote; ao fechar, avisa o usuário se algo deu
 /// errado ou se parte das etiquetas não saiu.
-Future<void> abrirPacoteSheet(BuildContext context, EmitidasController controller) async {
-  final saida = await abrirSheet<_SaidaPacote>(context, (_) => PacoteSheet(controller: controller));
+Future<void> abrirPacoteSheet(
+    BuildContext context, EmitidasController controller) async {
+  final saida = await abrirSheet<_SaidaPacote>(
+      context, (_) => PacoteSheet(controller: controller));
   if (saida == null || !context.mounted) return;
   final msg = saida.erro ?? saida.aviso;
-  if (msg != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  if (msg != null)
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 }
 
 class PacoteSheet extends StatefulWidget {
@@ -41,14 +45,19 @@ class _PacoteSheetState extends State<PacoteSheet> {
     ('lado-a-lado', 'Etiqueta e DANFE lado a lado', 'Para impressora comum'),
   ];
 
-  late final _peso = TextEditingController(text: _fmt(MarketplaceRepository.pacote['peso']!));
-  late final _altura = TextEditingController(text: _fmt(MarketplaceRepository.pacote['altura']!));
-  late final _largura = TextEditingController(text: _fmt(MarketplaceRepository.pacote['largura']!));
-  late final _comprimento = TextEditingController(text: _fmt(MarketplaceRepository.pacote['comprimento']!));
+  late final _peso =
+      TextEditingController(text: _fmt(MarketplaceRepository.pacote['peso']!));
+  late final _altura = TextEditingController(
+      text: _fmt(MarketplaceRepository.pacote['altura']!));
+  late final _largura = TextEditingController(
+      text: _fmt(MarketplaceRepository.pacote['largura']!));
+  late final _comprimento = TextEditingController(
+      text: _fmt(MarketplaceRepository.pacote['comprimento']!));
   String _formato = '10x15';
   bool _processando = false;
 
-  static String _fmt(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+  static String _fmt(num v) =>
+      v == v.roundToDouble() ? v.toInt().toString() : v.toString();
 
   @override
   void initState() {
@@ -57,7 +66,8 @@ class _PacoteSheetState extends State<PacoteSheet> {
   }
 
   Future<void> _carregarPacoteSalvo() async {
-    final json = await widget.controller.repo.session.store.read(_chavePacoteSalvo);
+    final json =
+        await widget.controller.repo.session.store.read(_chavePacoteSalvo);
     if (json == null || !mounted) return;
     try {
       final m = Map<String, dynamic>.from(jsonDecode(json) as Map);
@@ -82,7 +92,8 @@ class _PacoteSheetState extends State<PacoteSheet> {
   }
 
   num _numero(TextEditingController c, String chave) =>
-      num.tryParse(c.text.replaceAll(',', '.')) ?? MarketplaceRepository.pacote[chave]!;
+      num.tryParse(c.text.replaceAll(',', '.')) ??
+      MarketplaceRepository.pacote[chave]!;
 
   Map<String, num> _lerPacote() => {
         'peso': _numero(_peso, 'peso'),
@@ -95,15 +106,22 @@ class _PacoteSheetState extends State<PacoteSheet> {
     if (_processando) return;
     setState(() => _processando = true);
     final pacote = _lerPacote();
-    await widget.controller.repo.session.store.write(_chavePacoteSalvo, jsonEncode(pacote));
-    final erro = await widget.controller.imprimirSelecionadas(formato: _formato, pacote: pacote);
     _SaidaPacote saida;
-    if (erro != null) {
-      saida = _SaidaPacote.erro(erro);
-    } else {
-      final doc = widget.controller.ultimoDocumentoGerado;
-      if (doc != null && mounted) await compartilharDocumento(doc, origem: origemDe(context));
-      saida = _SaidaPacote.sucesso(doc?.avisoFalhas);
+    try {
+      await widget.controller.repo.session.store
+          .write(_chavePacoteSalvo, jsonEncode(pacote));
+      final erro = await widget.controller
+          .imprimirSelecionadas(formato: _formato, pacote: pacote);
+      if (erro != null) {
+        saida = _SaidaPacote.erro(erro);
+      } else {
+        final doc = widget.controller.ultimoDocumentoGerado;
+        if (doc != null && mounted)
+          await compartilharDocumento(doc, origem: origemDe(context));
+        saida = _SaidaPacote.sucesso(doc?.avisoFalhas);
+      }
+    } catch (e) {
+      saida = _SaidaPacote.erro(mensagemDe(e));
     }
     if (mounted) Navigator.of(context).pop(saida);
   }
@@ -111,60 +129,77 @@ class _PacoteSheetState extends State<PacoteSheet> {
   @override
   Widget build(BuildContext context) {
     final qtd = widget.controller.selecionados.length;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SheetCabecalho(
-          titulo: 'Imprimir em lote',
-          subtitulo: qtd == 1 ? '1 nota selecionada' : '$qtd notas selecionadas',
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: DnSpace.xl),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(child: _CampoNumero(rotulo: 'Peso (kg)', controller: _peso)),
-                  const SizedBox(width: DnSpace.md),
-                  Expanded(child: _CampoNumero(rotulo: 'Altura (cm)', controller: _altura)),
-                ],
-              ),
-              const SizedBox(height: DnSpace.md),
-              Row(
-                children: [
-                  Expanded(child: _CampoNumero(rotulo: 'Largura (cm)', controller: _largura)),
-                  const SizedBox(width: DnSpace.md),
-                  Expanded(child: _CampoNumero(rotulo: 'Comprimento (cm)', controller: _comprimento)),
-                ],
-              ),
-            ],
+    return SingleChildScrollView(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SheetCabecalho(
+            titulo: 'Imprimir em lote',
+            subtitulo:
+                qtd == 1 ? '1 nota selecionada' : '$qtd notas selecionadas',
           ),
-        ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(DnSpace.xl, DnSpace.lg, DnSpace.xl, DnSpace.sm),
-          child: Text('FORMATO DA ETIQUETA', style: MkTexto.rotulo),
-        ),
-        for (final (valor, titulo, subtitulo) in _formatos)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: DnSpace.lg),
-            child: _OpcaoFormato(
-              titulo: titulo,
-              subtitulo: subtitulo,
-              ativo: _formato == valor,
-              habilitado: !_processando,
-              onToque: () => setState(() => _formato = valor),
+            padding: const EdgeInsets.symmetric(horizontal: DnSpace.xl),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                        child: _CampoNumero(
+                            rotulo: 'Peso (kg)', controller: _peso)),
+                    const SizedBox(width: DnSpace.md),
+                    Expanded(
+                        child: _CampoNumero(
+                            rotulo: 'Altura (cm)', controller: _altura)),
+                  ],
+                ),
+                const SizedBox(height: DnSpace.md),
+                Row(
+                  children: [
+                    Expanded(
+                        child: _CampoNumero(
+                            rotulo: 'Largura (cm)', controller: _largura)),
+                    const SizedBox(width: DnSpace.md),
+                    Expanded(
+                        child: _CampoNumero(
+                            rotulo: 'Comprimento (cm)',
+                            controller: _comprimento)),
+                  ],
+                ),
+              ],
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(DnSpace.xl, DnSpace.lg, DnSpace.xl, DnSpace.lg),
-          child: ElevatedButton(
-            onPressed: _processando ? null : _confirmar,
-            style: estiloPrimario(),
-            child: _processando ? const SpinnerPequeno(cor: DnColors.onAction) : const Text('Gerar e compartilhar'),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+                DnSpace.xl, DnSpace.lg, DnSpace.xl, DnSpace.sm),
+            child: Text('FORMATO DA ETIQUETA', style: MkTexto.rotulo),
           ),
-        ),
-      ],
+          for (final (valor, titulo, subtitulo) in _formatos)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: DnSpace.lg),
+              child: _OpcaoFormato(
+                titulo: titulo,
+                subtitulo: subtitulo,
+                ativo: _formato == valor,
+                habilitado: !_processando,
+                onToque: () => setState(() => _formato = valor),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                DnSpace.xl, DnSpace.lg, DnSpace.xl, DnSpace.lg),
+            child: ElevatedButton(
+              onPressed: _processando ? null : _confirmar,
+              style: estiloPrimario(),
+              child: _processando
+                  ? const SpinnerPequeno(cor: DnColors.onAction)
+                  : const Text('Gerar e compartilhar'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -178,7 +213,9 @@ class _CampoNumero extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(rotulo, style: const TextStyle(fontSize: 12, color: DnColors.textSecondary)),
+          Text(rotulo,
+              style:
+                  const TextStyle(fontSize: 12, color: DnColors.textSecondary)),
           const SizedBox(height: 4),
           TextField(
             controller: controller,
@@ -188,8 +225,11 @@ class _CampoNumero extends StatelessWidget {
               isDense: true,
               filled: true,
               fillColor: DnColors.surfaceRaised,
-              contentPadding: const EdgeInsets.symmetric(horizontal: DnSpace.md, vertical: 10),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(DnRadius.button), borderSide: BorderSide.none),
+              contentPadding: const EdgeInsets.symmetric(
+                  horizontal: DnSpace.md, vertical: 10),
+              border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(DnRadius.button),
+                  borderSide: BorderSide.none),
             ),
           ),
         ],
@@ -228,14 +268,19 @@ class _OpcaoFormato extends StatelessWidget {
                           style: TextStyle(
                               fontSize: 15,
                               color: DnColors.textPrimary,
-                              fontWeight: ativo ? FontWeight.w600 : FontWeight.w400)),
+                              fontWeight:
+                                  ativo ? FontWeight.w600 : FontWeight.w400)),
                       const SizedBox(height: 2),
-                      Text(subtitulo, style: const TextStyle(fontSize: 12, color: DnColors.textSecondary)),
+                      Text(subtitulo,
+                          style: const TextStyle(
+                              fontSize: 12, color: DnColors.textSecondary)),
                     ],
                   ),
                 ),
                 Icon(
-                  ativo ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  ativo
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
                   size: 20,
                   color: ativo ? DnColors.action : DnColors.textSecondary,
                 ),
