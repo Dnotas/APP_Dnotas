@@ -7,14 +7,16 @@ class BarraSelecao extends StatelessWidget {
   const BarraSelecao({
     super.key,
     required this.quantidade,
-    required this.aprovando,
+    required this.processando,
     required this.onCancelar,
-    required this.onAprovar,
+    required this.onAcao,
+    this.rotuloAcao = 'Aprovar selecionados',
   });
   final int quantidade;
-  final bool aprovando;
+  final bool processando;
   final VoidCallback onCancelar;
-  final VoidCallback onAprovar;
+  final VoidCallback onAcao;
+  final String rotuloAcao;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -47,7 +49,7 @@ class BarraSelecao extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       TextButton(
-                        onPressed: aprovando ? null : onCancelar,
+                        onPressed: processando ? null : onCancelar,
                         style: TextButton.styleFrom(
                           foregroundColor: DnColors.textSecondary,
                           padding: const EdgeInsets.symmetric(horizontal: DnSpace.md),
@@ -58,7 +60,7 @@ class BarraSelecao extends StatelessWidget {
                       const SizedBox(width: DnSpace.xs),
                       Flexible(
                         child: ElevatedButton(
-                          onPressed: aprovando ? null : onAprovar,
+                          onPressed: processando ? null : onAcao,
                           style: estiloPrimario().copyWith(
                             padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14)),
                           ),
@@ -67,10 +69,10 @@ class BarraSelecao extends StatelessWidget {
                             children: [
                               // mantém a largura do botão enquanto o spinner aparece; encolhe o texto se faltar espaço
                               Opacity(
-                                opacity: aprovando ? 0 : 1,
-                                child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Aprovar selecionados')),
+                                opacity: processando ? 0 : 1,
+                                child: FittedBox(fit: BoxFit.scaleDown, child: Text(rotuloAcao)),
                               ),
-                              if (aprovando) const SpinnerPequeno(cor: DnColors.onAction),
+                              if (processando) const SpinnerPequeno(cor: DnColors.onAction),
                             ],
                           ),
                         ),

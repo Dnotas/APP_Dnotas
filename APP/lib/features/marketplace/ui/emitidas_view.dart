@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/tokens.dart';
 import '../state/emitidas_controller.dart';
 import '../state/pendentes_controller.dart' show CargaEstado, mensagemDe;
 import 'sheets/downloads_sheet.dart';
+import 'sheets/pacote_sheet.dart';
+import 'widgets/barra_selecao.dart';
 import 'widgets/estado_view.dart';
 import 'widgets/estilo.dart';
 import 'widgets/nota_card.dart';
@@ -100,9 +103,13 @@ class _EmitidasViewState extends State<EmitidasView> {
     };
   }
 
+  Future<void> _imprimirSelecionadas(EmitidasController c) async {
+    await abrirPacoteSheet(context, c);
+  }
+
   Widget _lista(EmitidasController c) {
     final total = c.notas.length + (c.carregandoMais ? 1 : 0);
-    return NotificationListener<ScrollNotification>(
+    final lista = NotificationListener<ScrollNotification>(
       onNotification: (n) {
         if (n.metrics.axis == Axis.vertical && n.metrics.extentAfter < 300) c.carregarMais();
         return false;
@@ -130,11 +137,44 @@ class _EmitidasViewState extends State<EmitidasView> {
               child: NotaCard(
                 nota: n,
                 destacada: c.destaque == n.id,
-                onToque: () => abrirDownloads(this.context, n, c),
+                selecionado: c.selecionados.contains(n.id),
+                modoSelecao: c.selecionando,
+                onToque: () {
+                  if (c.selecionando && !c.imprimindoLote) {
+                    c.alternarSelecao(n);
+                  } else {
+                    abrirDownloads(this.context, n, c);
+                  }
+                },
+                onToqueLongo: () {
+                  if (c.imprimindoLote) return;
+                  HapticFeedback.selectionClick();
+                  c.alternarSelecao(n);
+                },
               ),
             );
           },
         ),
+      ),
+    );
+
+    return PopScope(
+      canPop: !c.selecionando,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !c.imprimindoLote) c.sairSelecao();
+      },
+      child: Column(
+        children: [
+          Expanded(child: lista),
+          if (c.selecionando)
+            BarraSelecao(
+              quantidade: c.selecionados.length,
+              processando: c.imprimindoLote,
+              rotuloAcao: 'Imprimir selecionadas',
+              onCancelar: c.sairSelecao,
+              onAcao: () => _imprimirSelecionadas(c),
+            ),
+        ],
       ),
     );
   }

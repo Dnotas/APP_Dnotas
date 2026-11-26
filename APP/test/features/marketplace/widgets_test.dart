@@ -47,6 +47,10 @@ class _RepoFalso extends MarketplaceRepository {
   String? ultimoMarketplaceEmitidas;
   String? ultimaBuscaEmitidas;
   int? ultimaPaginaEmitidas;
+  List<int>? ultimoLote;
+  Map<String, num>? ultimoPacoteLote;
+  Documento documentoLote =
+      Documento(bytes: const [37, 80, 68, 70], nomeArquivo: 'etiquetas_lote.pdf', mimeType: 'application/pdf');
 
   bool soEm90Dias = false;
   final servicosPedidos = <String?>[];
@@ -76,6 +80,13 @@ class _RepoFalso extends MarketplaceRepository {
   Future<List<DevolucaoPendente>> devolucoesPendentes(String cnpj) async {
     if (indisponivel) throw NfeMarketException.de(NfeMarketErro.indisponivel);
     return [];
+  }
+
+  @override
+  Future<Documento> imprimirLote(String cnpj, List<int> idsNfe, {String formato = '10x15', Map<String, num>? pacote}) async {
+    ultimoLote = idsNfe;
+    ultimoPacoteLote = pacote;
+    return documentoLote;
   }
 }
 
@@ -174,6 +185,23 @@ void main() {
     expect(find.text('Etiqueta pronta'), findsNothing);
     expect(find.textContaining('NF 447 · Série 1'), findsOneWidget);
     expect(find.textContaining('Correios SEDEX'), findsOneWidget);
+  });
+
+  testWidgets('NotaCard: toque longo entra em seleção; toque alterna a marca', (t) async {
+    var toqueLongo = false, toque = false;
+    await t.pumpWidget(wrap(NotaCard(
+      nota: nota('pronta'), destacada: false, onToque: () => toque = true, onToqueLongo: () => toqueLongo = true,
+    )));
+    await t.longPress(find.byType(NotaCard));
+    expect(toqueLongo, isTrue);
+
+    await t.pumpWidget(wrap(NotaCard(
+      nota: nota('pronta'), destacada: false, selecionado: true, modoSelecao: true,
+      onToque: () => toque = true, onToqueLongo: () {},
+    )));
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    await t.tap(find.byType(NotaCard));
+    expect(toque, isTrue);
   });
 
   testWidgets('IndisponivelView chama a contabilidade', (t) async {
@@ -298,6 +326,37 @@ void main() {
 
     expect(repo.ultimaPaginaEmitidas, 2);
     expect(find.text('Dois'), findsOneWidget);
+  });
+
+  testWidgets('Emitidas: seleciona, imprime em lote com o pacote padrão e avisa falha parcial', (t) async {
+    compartilharParaTeste = (_) async {};
+    addTearDown(() => compartilharParaTeste = null);
+    final n1 = NotaEmitida.fromJson({'ID': 1, 'NNF': '1', 'MARKETPLACE': 'SHOPEE', 'DESTINATARIO': 'Um', 'VNF': 1, 'etiquetaStatus': 'nao_iniciada'});
+    final n2 = NotaEmitida.fromJson({'ID': 2, 'NNF': '2', 'MARKETPLACE': 'SHOPEE', 'DESTINATARIO': 'Dois', 'VNF': 1, 'etiquetaStatus': 'nao_iniciada'});
+    final repo = _RepoFalso()
+      ..notas = [n1, n2]
+      ..documentoLote = Documento(
+          bytes: const [37, 80, 68, 70], nomeArquivo: 'etiquetas_lote.pdf', mimeType: 'application/pdf',
+          avisoFalhas: '2: falhou');
+    await _irParaEmitidas(t, repo);
+
+    await t.longPress(find.text('Um'));
+    await t.pump();
+    await t.tap(find.text('Dois'));
+    await t.pump();
+    expect(find.text('Imprimir selecionadas'), findsOneWidget);
+
+    await t.tap(find.text('Imprimir selecionadas'));
+    await t.pumpAndSettle();
+    expect(find.text('0.333'), findsOneWidget);
+
+    await t.tap(find.text('Gerar e compartilhar'));
+    await t.pumpAndSettle();
+
+    expect(repo.ultimoLote, [1, 2]);
+    expect(repo.ultimoPacoteLote, {'peso': 0.333, 'altura': 10, 'largura': 20, 'comprimento': 30});
+    expect(find.text('Gerar e compartilhar'), findsNothing);
+    expect(find.textContaining('2: falhou'), findsOneWidget);
   });
 
   Future<_RepoFalso> abrirComDestino(WidgetTester t, AcaoNota acao,

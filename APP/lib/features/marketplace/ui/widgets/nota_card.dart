@@ -8,10 +8,21 @@ import 'status_badge.dart';
 
 /// Cartão de nota emitida. Quando `destacada` passa a `true`, a borda pisca em `action` por 1,5 s.
 class NotaCard extends StatefulWidget {
-  const NotaCard({super.key, required this.nota, required this.destacada, required this.onToque});
+  const NotaCard({
+    super.key,
+    required this.nota,
+    required this.destacada,
+    required this.onToque,
+    this.selecionado = false,
+    this.modoSelecao = false,
+    this.onToqueLongo,
+  });
   final NotaEmitida nota;
   final bool destacada;
   final VoidCallback onToque;
+  final bool selecionado;
+  final bool modoSelecao;
+  final VoidCallback? onToqueLongo;
 
   @override
   State<NotaCard> createState() => _NotaCardState();
@@ -62,16 +73,45 @@ class _NotaCardState extends State<NotaCard> with SingleTickerProviderStateMixin
       if (n.valorFrete != null) formatarMoeda(n.valorFrete!),
     ].join(' · ');
 
+    final conteudo = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            MarketplacePill(n.marketplace),
+            const Spacer(),
+            StatusBadge.deEtiqueta(n.etiquetaStatus),
+          ],
+        ),
+        const SizedBox(height: DnSpace.md),
+        Text(
+          n.destinatario.isEmpty ? 'Destinatário não informado' : n.destinatario,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: DnColors.textPrimary),
+        ),
+        const SizedBox(height: 2),
+        Text(linhaNota, style: MkTexto.secundario),
+        if (temEnvio) Text(linhaEnvio, style: MkTexto.secundario),
+        const SizedBox(height: DnSpace.md),
+        Text(
+          formatarMoeda(n.valor),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+        ),
+      ],
+    );
+
     return AnimatedBuilder(
       animation: _pisca,
       builder: (context, child) {
         final t = _intensidade(semMovimento);
+        final corBorda = widget.selecionado ? DnColors.action : Color.lerp(Colors.transparent, DnColors.action, t)!;
         return Container(
           decoration: BoxDecoration(
             color: DnColors.surface,
             borderRadius: raio,
             // largura fixa (borda transparente em repouso) para o cartão não mudar de tamanho
-            border: Border.all(color: Color.lerp(Colors.transparent, DnColors.action, t)!, width: 1.5),
+            border: Border.all(color: corBorda, width: 1.5),
           ),
           child: child,
         );
@@ -82,35 +122,25 @@ class _NotaCardState extends State<NotaCard> with SingleTickerProviderStateMixin
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: widget.onToque,
+          onLongPress: widget.onToqueLongo,
           child: Padding(
             padding: const EdgeInsets.all(DnSpace.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    MarketplacePill(n.marketplace),
-                    const Spacer(),
-                    StatusBadge.deEtiqueta(n.etiquetaStatus),
-                  ],
-                ),
-                const SizedBox(height: DnSpace.md),
-                Text(
-                  n.destinatario.isEmpty ? 'Destinatário não informado' : n.destinatario,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: DnColors.textPrimary),
-                ),
-                const SizedBox(height: 2),
-                Text(linhaNota, style: MkTexto.secundario),
-                if (temEnvio) Text(linhaEnvio, style: MkTexto.secundario),
-                const SizedBox(height: DnSpace.md),
-                Text(
-                  formatarMoeda(n.valor),
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-              ],
-            ),
+            child: widget.modoSelecao
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: DnSpace.md, top: 1),
+                        child: Icon(
+                          widget.selecionado ? Icons.check_circle : Icons.radio_button_unchecked,
+                          size: 22,
+                          color: widget.selecionado ? DnColors.action : DnColors.textSecondary,
+                        ),
+                      ),
+                      Expanded(child: conteudo),
+                    ],
+                  )
+                : conteudo,
           ),
         ),
       ),

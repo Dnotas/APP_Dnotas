@@ -169,9 +169,9 @@ class _PendentesViewState extends State<PendentesView> {
           if (c.selecionando)
             BarraSelecao(
               quantidade: c.selecionados.length,
-              aprovando: c.aprovandoLote,
+              processando: c.aprovandoLote,
               onCancelar: c.sairSelecao,
-              onAprovar: () => _aprovarLote(c),
+              onAcao: () => _aprovarLote(c),
             ),
         ],
       ),
