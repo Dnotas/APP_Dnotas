@@ -14,6 +14,7 @@ import 'package:dnotas_app/features/marketplace/ui/compartilhar.dart';
 import 'package:dnotas_app/features/marketplace/ui/marketplace_screen.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/pedido_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/nota_card.dart';
+import 'package:dnotas_app/features/marketplace/ui/widgets/troca_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/devolucao_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/sheets/confirmar_devolucao_sheet.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/estilo.dart';
@@ -84,6 +85,19 @@ class _RepoFalso extends MarketplaceRepository {
   final decisoesDevolucao = <String>[];
   List<EmpresaVinculada> vinculadas = [];
   bool? ultimoTodasEmpresas;
+  List<TrocaEnvio> trocasFake = [];
+  int? ultimaTrocaBaixada;
+  Documento documentoTroca =
+      Documento(bytes: const [37, 80, 68, 70], nomeArquivo: 'etiqueta_troca.pdf', mimeType: 'application/pdf');
+
+  @override
+  Future<List<TrocaEnvio>> trocas(String cnpj) async => trocasFake;
+
+  @override
+  Future<Documento> etiquetaTroca(String cnpj, int idTroca) async {
+    ultimaTrocaBaixada = idTroca;
+    return documentoTroca;
+  }
 
   @override
   Future<List<DevolucaoPendente>> devolucoesPendentes(String cnpj) async {
@@ -238,6 +252,29 @@ void main() {
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
     await t.tap(find.byType(NotaCard));
     expect(toque, isTrue);
+  });
+
+  testWidgets('TrocaCard: troca normal mostra botão único; reversa mostra rastreio copiável', (t) async {
+    var baixouNormal = false, baixouReversa = false;
+    final normal = TrocaEnvio.fromJson({
+      'ID': 1, 'NOME_CLIENTE': 'Ana', 'SERVICO': 'Correios PAC', 'STATUS': 'GERADO', 'COD_RASTREIO': 'AB111',
+    });
+    await t.pumpWidget(wrap(TrocaCard(troca: normal, onBaixar: () => baixouNormal = true)));
+    expect(find.text('Baixar Etiqueta'), findsOneWidget);
+    expect(find.text('Baixar PDF (opcional)'), findsNothing);
+    expect(find.text('Gerada'), findsOneWidget);
+    await t.tap(find.text('Baixar Etiqueta'));
+    expect(baixouNormal, isTrue);
+
+    final reversa = TrocaEnvio.fromJson({
+      'ID': 2, 'NOME_CLIENTE': 'Bia', 'SERVICO': 'PAC Reverso', 'STATUS': 'AGUARDANDO', 'COD_RASTREIO': 'CD222',
+    });
+    await t.pumpWidget(wrap(TrocaCard(troca: reversa, onBaixar: () => baixouReversa = true)));
+    expect(find.text('CD222'), findsOneWidget);
+    expect(find.text('Baixar PDF (opcional)'), findsOneWidget);
+    expect(find.text('Aguardando rótulo'), findsOneWidget);
+    await t.tap(find.text('Baixar PDF (opcional)'));
+    expect(baixouReversa, isTrue);
   });
 
   testWidgets('IndisponivelView chama a contabilidade', (t) async {
@@ -421,6 +458,21 @@ void main() {
 
     expect(repo.ultimaPaginaEmitidas, 2);
     expect(find.text('Dois'), findsOneWidget);
+  });
+
+  testWidgets('Emitidas: mostra trocas junto das notas e baixa a etiqueta pelo card', (t) async {
+    compartilharParaTeste = (_) async {};
+    addTearDown(() => compartilharParaTeste = null);
+    final n1 = NotaEmitida.fromJson({'ID': 1, 'NNF': '1', 'MARKETPLACE': 'SHOPEE', 'DESTINATARIO': 'Um', 'VNF': 1, 'etiquetaStatus': 'nao_iniciada'});
+    final repo = _RepoFalso()
+      ..notas = [n1]
+      ..trocasFake = [TrocaEnvio.fromJson({'ID': 2, 'NOME_CLIENTE': 'Bia', 'STATUS': 'GERADO', 'DT_CRIACAO': '2026-11-03T00:00:00'})];
+    await _irParaEmitidas(t, repo);
+
+    expect(find.byType(TrocaCard), findsOneWidget);
+    await t.tap(find.text('Baixar Etiqueta'));
+    await t.pumpAndSettle();
+    expect(repo.ultimaTrocaBaixada, 2);
   });
 
   testWidgets('Emitidas: seleciona, imprime em lote com o pacote padrão e avisa falha parcial', (t) async {

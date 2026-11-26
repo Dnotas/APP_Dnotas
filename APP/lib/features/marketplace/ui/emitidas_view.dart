@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../core/theme/tokens.dart';
+import '../data/models.dart';
 import '../state/emitidas_controller.dart';
 import '../state/pendentes_controller.dart' show CargaEstado, mensagemDe;
+import 'compartilhar.dart';
 import 'sheets/downloads_sheet.dart';
 import 'sheets/pacote_sheet.dart';
 import 'widgets/barra_selecao.dart';
@@ -12,6 +14,7 @@ import 'widgets/estado_view.dart';
 import 'widgets/estilo.dart';
 import 'widgets/nota_card.dart';
 import 'widgets/skeleton_list.dart';
+import 'widgets/troca_card.dart';
 
 class EmitidasView extends StatefulWidget {
   const EmitidasView({super.key});
@@ -107,8 +110,20 @@ class _EmitidasViewState extends State<EmitidasView> {
     await abrirPacoteSheet(context, c);
   }
 
+  Future<void> _baixarTroca(EmitidasController c, TrocaEnvio troca) async {
+    final ctx = context;
+    try {
+      final doc = await c.repo.etiquetaTroca(c.cnpj, troca.id);
+      if (!mounted) return;
+      await compartilharDocumento(doc, origem: origemDe(ctx));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(mensagemDe(e))));
+    }
+  }
+
   Widget _lista(EmitidasController c) {
-    final total = c.notas.length + (c.carregandoMais ? 1 : 0);
+    final itens = c.itens;
+    final totalLinhas = itens.length + (c.carregandoMais ? 1 : 0);
     final lista = NotificationListener<ScrollNotification>(
       onNotification: (n) {
         if (n.metrics.axis == Axis.vertical && n.metrics.extentAfter < 300) c.carregarMais();
@@ -122,37 +137,39 @@ class _EmitidasViewState extends State<EmitidasView> {
           controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(DnSpace.lg),
-          itemCount: total,
+          itemCount: totalLinhas,
           separatorBuilder: (_, __) => const SizedBox(height: DnSpace.md),
           itemBuilder: (context, i) {
-            if (i >= c.notas.length) {
+            if (i >= itens.length) {
               return const Padding(
                 padding: EdgeInsets.symmetric(vertical: DnSpace.sm),
                 child: Center(child: SpinnerPequeno(cor: DnColors.textSecondary, tamanho: 20)),
               );
             }
-            final n = c.notas[i];
-            return KeyedSubtree(
-              key: _chave(n.id),
-              child: NotaCard(
-                nota: n,
-                destacada: c.destaque == n.id,
-                selecionado: c.selecionados.contains(n.id),
-                modoSelecao: c.selecionando,
-                onToque: () {
-                  if (c.selecionando && !c.imprimindoLote) {
-                    c.alternarSelecao(n);
-                  } else {
-                    abrirDownloads(this.context, n, c);
-                  }
-                },
-                onToqueLongo: () {
-                  if (c.imprimindoLote) return;
-                  HapticFeedback.selectionClick();
-                  c.alternarSelecao(n);
-                },
-              ),
-            );
+            return switch (itens[i]) {
+              ItemNota(nota: final n) => KeyedSubtree(
+                  key: _chave(n.id),
+                  child: NotaCard(
+                    nota: n,
+                    destacada: c.destaque == n.id,
+                    selecionado: c.selecionados.contains(n.id),
+                    modoSelecao: c.selecionando,
+                    onToque: () {
+                      if (c.selecionando && !c.imprimindoLote) {
+                        c.alternarSelecao(n);
+                      } else {
+                        abrirDownloads(this.context, n, c);
+                      }
+                    },
+                    onToqueLongo: () {
+                      if (c.imprimindoLote) return;
+                      HapticFeedback.selectionClick();
+                      c.alternarSelecao(n);
+                    },
+                  ),
+                ),
+              ItemTroca(troca: final t) => TrocaCard(troca: t, onBaixar: () => _baixarTroca(c, t)),
+            };
           },
         ),
       ),
