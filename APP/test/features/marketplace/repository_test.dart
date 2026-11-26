@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dnotas_app/core/storage/key_value_store.dart';
@@ -235,6 +236,60 @@ void main() {
     expect(a.chamadas.last.path, endsWith('/trocas/envios-busca'));
     expect(a.chamadas.last.queryParameters, {'busca': 'Carlos'});
     expect(lista.single.idEnvio, 5);
+  });
+
+  test('etiquetaTroca busca o pdf de uma troca existente', () async {
+    final (repo, a) = montar((r) => respBytes(200, [37, 80, 68, 70], 'application/pdf'));
+    final d = await repo.etiquetaTroca(cnpj, 7);
+    expect(a.chamadas.last.path, endsWith('/trocas/7/etiqueta'));
+    expect(d.nomeArquivo, isNotEmpty);
+  });
+
+  test('aguardarEtiquetaTroca tenta de novo até funcionar, sem esperar de verdade no teste', () async {
+    var chamadas = 0;
+    final (repo, a) = montar((r) {
+      chamadas++;
+      return chamadas < 3 ? respJson(500, {'error': 'ainda processando'}) : respBytes(200, [37, 80, 68, 70], 'application/pdf');
+    });
+    final d = await repo.aguardarEtiquetaTroca(cnpj, 7, esperar: (_) async {});
+    expect(chamadas, 3);
+    expect(d.bytes, isNotEmpty);
+  });
+
+  test('aguardarEtiquetaTroca esgota as tentativas e relança o erro', () async {
+    final (repo, a) = montar((r) => respJson(500, {'error': 'nunca fica pronta'}));
+    await expectLater(
+      repo.aguardarEtiquetaTroca(cnpj, 7, tentativas: 2, esperar: (_) async {}),
+      throwsA(isA<NfeMarketException>()),
+    );
+  });
+
+  test('gerarEtiquetaTroca: pdf direto não aciona espera', () async {
+    final (repo, a) = montar((r) => respBytes(200, [37, 80, 68, 70], 'application/pdf'));
+    await repo.gerarEtiquetaTroca(cnpj, destinatario: {'nome': 'Ana', 'cep': '01001000'}, pacote: {'altura': 10, 'largura': 10, 'comprimento': 10});
+    expect(a.chamadas.last.path, endsWith('/trocas/etiqueta'));
+  });
+
+  test('gerarEtiquetaTroca: pendente aciona aguardarEtiquetaTroca', () async {
+    var chamadas = 0;
+    final (repo, a) = montar((r) {
+      chamadas++;
+      if (r.path.endsWith('/trocas/etiqueta')) {
+        return ResponseBody.fromString(jsonEncode({'error': 'pendente', 'idTroca': 9, 'pendente': true}), 200,
+            headers: {Headers.contentTypeHeader: ['application/json']});
+      }
+      return respBytes(200, [37, 80, 68, 70], 'application/pdf');
+    });
+    final d = await repo.gerarEtiquetaTroca(cnpj, destinatario: {'nome': 'Ana', 'cep': '01001000'}, pacote: {'altura': 10, 'largura': 10, 'comprimento': 10});
+    expect(d.bytes, isNotEmpty);
+    expect(chamadas, greaterThan(1));
+  });
+
+  test('gerarEtiquetaReversaVinculada manda idEnvio e servico_id, nunca espera', () async {
+    final (repo, a) = montar((r) => respBytes(200, [37, 80, 68, 70], 'application/pdf'));
+    await repo.gerarEtiquetaReversaVinculada(cnpj, idEnvio: 5, servicoId: '03301');
+    expect(a.chamadas.last.path, endsWith('/trocas/etiqueta-reversa-vinculada'));
+    expect(a.chamadas.last.data, {'idEnvio': 5, 'servico_id': '03301'});
   });
 }
 

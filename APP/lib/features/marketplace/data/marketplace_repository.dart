@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'marketplace_session.dart';
 import 'models.dart';
@@ -157,6 +158,67 @@ class MarketplaceRepository {
     final r = await session.chamar<dynamic>(cnpj, 'GET', '/trocas/envios-busca', query: {'busca': busca});
     final lista = (r.data is Map ? (r.data as Map)['envios'] as List? : null) ?? const [];
     return lista.whereType<Map>().map((e) => EnvioParaReversa.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<Documento> etiquetaTroca(String cnpj, int idTroca) async {
+    final r = await session.chamar<List<int>>(cnpj, 'GET', '/trocas/$idTroca/etiqueta', tipo: ResponseType.bytes);
+    return _doc(r.data, pdf: true, nomeArquivo: 'etiqueta_troca_$idTroca.pdf', mimeType: 'application/pdf');
+  }
+
+  Future<Documento> aguardarEtiquetaTroca(String cnpj, int idTroca,
+      {int tentativas = 10, Duration intervalo = const Duration(seconds: 6), Future<void> Function(Duration)? esperar}) async {
+    final espera = esperar ?? Future.delayed;
+    NfeMarketException? ultimoErro;
+    for (var i = 0; i < tentativas; i++) {
+      try {
+        return await etiquetaTroca(cnpj, idTroca);
+      } on NfeMarketException catch (e) {
+        ultimoErro = e;
+        if (i < tentativas - 1) await espera(intervalo);
+      }
+    }
+    throw ultimoErro ?? NfeMarketException.de(NfeMarketErro.servidor);
+  }
+
+  Future<Documento> _gerarOuAguardarTroca(String cnpj, String caminho, Map<String, dynamic> body) async {
+    final r = await session.chamar<List<int>>(cnpj, 'POST', caminho,
+        body: body, tipo: ResponseType.bytes, timeout: const Duration(seconds: 60));
+    final contentType = r.headers.value('content-type') ?? '';
+    if (contentType.contains('application/pdf')) {
+      return _doc(r.data, pdf: true, nomeArquivo: 'etiqueta_troca.pdf', mimeType: 'application/pdf');
+    }
+    final corpo = _jsonDeBytes(r.data);
+    final idTroca = corpo['idTroca'];
+    final idTrocaInt = idTroca is num ? idTroca.toInt() : int.tryParse('$idTroca');
+    if (idTrocaInt == null) throw NfeMarketException.de(NfeMarketErro.servidor);
+    return aguardarEtiquetaTroca(cnpj, idTrocaInt);
+  }
+
+  Future<Documento> gerarEtiquetaTroca(String cnpj,
+      {required Map<String, dynamic> destinatario, required Map<String, num> pacote, String? observacao}) {
+    return _gerarOuAguardarTroca(cnpj, '/trocas/etiqueta',
+        {'destinatario': destinatario, 'pacote': pacote, if (observacao != null) 'observacao': observacao});
+  }
+
+  Future<Documento> gerarEtiquetaReversaAvulsa(String cnpj,
+      {required Map<String, dynamic> remetente, required Map<String, num> pacote, String? observacao}) {
+    return _gerarOuAguardarTroca(cnpj, '/trocas/etiqueta-reversa',
+        {'remetente': remetente, 'pacote': pacote, if (observacao != null) 'observacao': observacao});
+  }
+
+  Future<Documento> gerarEtiquetaReversaVinculada(String cnpj, {required int idEnvio, required String servicoId}) async {
+    final r = await session.chamar<List<int>>(cnpj, 'POST', '/trocas/etiqueta-reversa-vinculada',
+        body: {'idEnvio': idEnvio, 'servico_id': servicoId}, tipo: ResponseType.bytes, timeout: const Duration(seconds: 60));
+    return _doc(r.data, pdf: true, nomeArquivo: 'etiqueta_reversa_vinculada.pdf', mimeType: 'application/pdf');
+  }
+
+  static Map<String, dynamic> _jsonDeBytes(List<int>? bytes) {
+    if (bytes == null) return const {};
+    try {
+      final d = jsonDecode(utf8.decode(bytes));
+      if (d is Map) return Map<String, dynamic>.from(d);
+    } catch (_) {}
+    return const {};
   }
 
   Future<void> sair(List<String> cnpjs) async {
