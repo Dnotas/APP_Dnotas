@@ -23,6 +23,11 @@ void main() {
         const MarketplaceDestino(aba: MarketplaceAba.emitidas));
   });
 
+  test('erro_emissao → pendentes', () {
+    expect(destinoDoPush({'tipo': 'erro_emissao', 'idPedido': '42', 'cnpj': '38344607000161'}),
+        const MarketplaceDestino(aba: MarketplaceAba.pendentes, cnpj: '38344607000161'));
+  });
+
   test('tipos de outras áreas ou idNfe inválido', () {
     expect(destinoDoPush({'tipo': 'relatorio_pronto'}), isNull);
     expect(destinoDoPush({}), isNull);

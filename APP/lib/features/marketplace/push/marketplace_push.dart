@@ -16,6 +16,7 @@ MarketplaceDestino? destinoDoPush(Map<String, dynamic> data) {
         acao: idNfe == null ? AcaoNota.nenhuma : AcaoNota.escolherServico,
         cnpj: cnpj),
     'lote_resumo' => MarketplaceDestino(aba: MarketplaceAba.emitidas, cnpj: cnpj),
+    'erro_emissao' => MarketplaceDestino(aba: MarketplaceAba.pendentes, cnpj: cnpj),
     _ => null,
   };
 }

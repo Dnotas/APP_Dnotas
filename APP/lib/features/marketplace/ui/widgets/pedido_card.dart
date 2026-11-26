@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../data/models.dart';
 import 'estilo.dart';
+import 'faixa_aviso.dart';
 import 'marketplace_pill.dart';
 
 class PedidoCard extends StatelessWidget {
@@ -90,6 +91,10 @@ class PedidoCard extends StatelessWidget {
               if (extras > 0) _Chip('+$extras'),
             ],
           ),
+        ],
+        if (pedido.ultimoErro != null) ...[
+          const SizedBox(height: DnSpace.md),
+          FaixaAviso(pedido.ultimoErro!),
         ],
         if (!modoSelecao) ...[
           const SizedBox(height: DnSpace.lg),

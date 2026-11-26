@@ -99,6 +99,25 @@ void main() {
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
   });
 
+  testWidgets('PedidoCard mostra aviso quando a emissão falhou', (t) async {
+    final comErro = Pedido.fromJson({
+      'id': '1', 'marketplace': 'SHOPEE', 'valor': 10, 'itens': 1, 'ultimo_erro': 'CPF do destinatario invalido',
+    });
+    await t.pumpWidget(wrap(PedidoCard(
+      pedido: comErro, selecionado: false, modoSelecao: false,
+      onAprovar: () {}, onReprovar: () {}, onToque: () {}, onToqueLongo: () {},
+    )));
+    expect(find.textContaining('CPF do destinatario invalido'), findsOneWidget);
+  });
+
+  testWidgets('PedidoCard sem erro de emissão não mostra aviso', (t) async {
+    await t.pumpWidget(wrap(PedidoCard(
+      pedido: pedido, selecionado: false, modoSelecao: false,
+      onAprovar: () {}, onReprovar: () {}, onToque: () {}, onToqueLongo: () {},
+    )));
+    expect(find.byIcon(Icons.warning_amber), findsNothing);
+  });
+
   NotaEmitida nota(String status) => NotaEmitida.fromJson({
         'ID': 447, 'NNF': '447', 'SERIE': '1', 'DHEMI': '2026-10-09T16:03:00.000Z', 'MARKETPLACE': 'SHOPEE',
         'DESTINATARIO': 'Fulano', 'VNF': 50, 'SERVICO': 'Correios SEDEX', 'VALOR_FRETE': 24.9, 'etiquetaStatus': status,

@@ -74,7 +74,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
     final cnpj = data['cnpj']?.toString() ?? '';
     if (cnpj.isNotEmpty && _digitos(cnpj) != _digitos(widget.cnpj)) return;
     switch (data['tipo']) {
-      case 'aprovado':
+      case 'aprovado' || 'erro_emissao':
         final pe = _pendentes;
         // não derruba a seleção nem uma aprovação em lote em andamento
         if (pe.estado != CargaEstado.carregando && !pe.selecionando && !pe.aprovandoLote) pe.carregar();

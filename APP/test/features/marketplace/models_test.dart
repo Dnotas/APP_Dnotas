@@ -27,6 +27,19 @@ void main() {
     expect(p.itensDetalhe, isEmpty);
   });
 
+  test('Pedido lê ultimo_erro/ultimo_erro_em quando a emissão falhou', () {
+    final p = Pedido.fromJson({'id': '1', 'marketplace': 'SHOPEE', 'valor': 1, 'itens': 1,
+      'ultimo_erro': 'CPF do destinatario invalido', 'ultimo_erro_em': '2026-11-20T10:00:00'});
+    expect(p.ultimoErro, 'CPF do destinatario invalido');
+    expect(p.ultimoErroEm, isNotNull);
+  });
+
+  test('Pedido sem erro de emissão tem ultimoErro nulo', () {
+    final p = Pedido.fromJson({'id': '1', 'marketplace': 'SHOPEE', 'valor': 1, 'itens': 1});
+    expect(p.ultimoErro, isNull);
+    expect(p.ultimoErroEm, isNull);
+  });
+
   test('PaginaPedidos lê erros por marketplace', () {
     final pg = PaginaPedidos.fromJson({'total': 3, 'pedidos': [], 'erros': [{'_erro': true, 'marketplace': 'SHOPEE', 'mensagem': 'timeout'}]});
     expect(pg.total, 3);

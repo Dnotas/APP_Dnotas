@@ -20,6 +20,7 @@ class Pedido {
   Pedido({
     required this.id, required this.marketplace, required this.comprador, this.data,
     required this.valor, required this.frete, required this.itens, required this.itensDetalhe, this.aprovado,
+    this.ultimoErro, this.ultimoErroEm,
   });
   final String id;
   final String marketplace;
@@ -30,6 +31,8 @@ class Pedido {
   final int itens;
   final List<ItemPedido> itensDetalhe;
   final String? aprovado;
+  final String? ultimoErro;
+  final DateTime? ultimoErroEm;
 
   String get chave => '$marketplace|$id';
 
@@ -48,6 +51,8 @@ class Pedido {
           .map((e) => ItemPedido.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
       aprovado: _s(j['aprovado']),
+      ultimoErro: _s(j['ultimo_erro']),
+      ultimoErroEm: _dt(j['ultimo_erro_em']),
     );
   }
 }
