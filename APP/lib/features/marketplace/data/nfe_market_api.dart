@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'models.dart';
 
-enum NfeMarketErro { indisponivel, naoAutorizado, servicoIndefinido, rede, servidor }
+enum NfeMarketErro { indisponivel, naoAutorizado, servicoIndefinido, rede, servidor, vinculoRevogado }
 
 class NfeMarketException implements Exception {
   NfeMarketException(this.tipo, this.mensagem, {this.cotacoes = const []});
@@ -16,6 +16,7 @@ class NfeMarketException implements Exception {
     NfeMarketErro.servicoIndefinido: 'Escolha o serviço de envio.',
     NfeMarketErro.rede: 'Sem conexão com o servidor. Tente novamente.',
     NfeMarketErro.servidor: 'Não foi possível concluir agora. Tente novamente em instantes.',
+    NfeMarketErro.vinculoRevogado: 'O vínculo com essa empresa não existe mais.',
   };
 
   factory NfeMarketException.de(NfeMarketErro tipo, {List<Cotacao> cotacoes = const []}) =>
@@ -63,6 +64,7 @@ class NfeMarketApi {
     final status = r.statusCode ?? 0;
     if (status >= 200 && status < 300) return r;
     if (status == 401) throw NfeMarketException.de(NfeMarketErro.naoAutorizado);
+    if (status == 403) throw NfeMarketException.de(NfeMarketErro.vinculoRevogado);
     final corpo = _corpoDeErro(r.data);
     if (status == 409 && corpo['code'] == 'SERVICO_INDEFINIDO') {
       final cot = ((corpo['cotacoes'] as List?) ?? const [])

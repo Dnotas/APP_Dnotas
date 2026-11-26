@@ -185,6 +185,42 @@ void main() {
     final (repo, _) = montar((r) => respJson(500, {'error': 'Nenhuma etiqueta pôde ser gerada.', 'falhas': ['1: erro']}));
     expect(() => repo.imprimirLote(cnpj, [1]), throwsA(isA<NfeMarketException>()));
   });
+
+  test('empresasVinculadas', () async {
+    final (repo, a) = montar((r) => respJson(200, {'empresas': [{'cnpj': '2', 'razaoSocial': 'B', 'fantasia': null}]}));
+    final lista = await repo.empresasVinculadas(cnpj);
+    expect(a.chamadas.last.path, endsWith('/empresas-vinculadas'));
+    expect(lista.single.cnpj, '2');
+  });
+
+  test('pendentes manda todasEmpresas só quando true', () async {
+    final (repo, a) = montar((r) => respJson(200, {'total': 0, 'pedidos': []}));
+    await repo.pendentes(cnpj, todasEmpresas: true);
+    expect(a.chamadas.last.queryParameters['todasEmpresas'], 1);
+    await repo.pendentes(cnpj);
+    expect(a.chamadas.last.queryParameters.containsKey('todasEmpresas'), isFalse);
+  });
+
+  test('decidir e aprovarLote mandam cnpj da empresa vinculada no corpo', () async {
+    final (repo, a) = montar((r) => respJson(200, {'ok': true}));
+    final p = Pedido.fromJson({'id': '9', 'marketplace': 'SHOPEE', 'valor': 1, 'itens': 1, 'empresa_cnpj': '22222222000122'});
+    await repo.decidir(cnpj, p, aprovar: true);
+    expect(a.chamadas.last.data, {'marketplace': 'SHOPEE', 'idPedido': '9', 'aprovado': 'APROVADO', 'cnpj': '22222222000122'});
+    await repo.aprovarLote(cnpj, [p]);
+    expect(a.chamadas.last.data, {
+      'itens': [{'marketplace': 'SHOPEE', 'idPedido': '9', 'cnpj': '22222222000122'}],
+      'aprovado': 'APROVADO',
+    });
+  });
+
+  test('403 vira mensagem especifica de vinculo desfeito', () async {
+    final (repo, a) = montar((r) => respJson(403, {'error': 'CNPJ não vinculado à empresa logada.'}));
+    final p = Pedido.fromJson({'id': '9', 'marketplace': 'SHOPEE', 'valor': 1, 'itens': 1, 'empresa_cnpj': '22222222000122'});
+    await expectLater(
+      repo.decidir(cnpj, p, aprovar: true),
+      throwsA(isA<NfeMarketException>().having((e) => e.tipo, 'tipo', NfeMarketErro.vinculoRevogado)),
+    );
+  });
 }
 
 class _StoreQueFalha extends MemoryKeyValueStore {

@@ -112,4 +112,17 @@ void main() {
     expect(d.aguardando, isFalse);
     expect(d.motivo, isNull);
   });
+
+  test('EmpresaVinculada usa fantasia, senão razao social, senão o cnpj', () {
+    expect(EmpresaVinculada.fromJson({'cnpj': '1', 'razaoSocial': 'A LTDA', 'fantasia': 'Loja A'}).nome, 'Loja A');
+    expect(EmpresaVinculada.fromJson({'cnpj': '1', 'razaoSocial': 'A LTDA', 'fantasia': null}).nome, 'A LTDA');
+    expect(EmpresaVinculada.fromJson({'cnpj': '1'}).nome, '1');
+  });
+
+  test('Pedido lê empresa_cnpj/empresa_nome quando vem de uma vinculada', () {
+    final p = Pedido.fromJson({'id': '1', 'marketplace': 'SHOPEE', 'valor': 1, 'itens': 1,
+      'empresa_cnpj': '22222222000122', 'empresa_nome': 'Outra Loja'});
+    expect(p.empresaCnpj, '22222222000122');
+    expect(p.empresaNome, 'Outra Loja');
+  });
 }

@@ -20,7 +20,7 @@ class Pedido {
   Pedido({
     required this.id, required this.marketplace, required this.comprador, this.data,
     required this.valor, required this.frete, required this.itens, required this.itensDetalhe, this.aprovado,
-    this.ultimoErro, this.ultimoErroEm,
+    this.ultimoErro, this.ultimoErroEm, this.empresaCnpj, this.empresaNome,
   });
   final String id;
   final String marketplace;
@@ -33,6 +33,8 @@ class Pedido {
   final String? aprovado;
   final String? ultimoErro;
   final DateTime? ultimoErroEm;
+  final String? empresaCnpj;
+  final String? empresaNome;
 
   String get chave => '$marketplace|$id';
 
@@ -53,8 +55,25 @@ class Pedido {
       aprovado: _s(j['aprovado']),
       ultimoErro: _s(j['ultimo_erro']),
       ultimoErroEm: _dt(j['ultimo_erro_em']),
+      empresaCnpj: _s(j['empresa_cnpj']),
+      empresaNome: _s(j['empresa_nome']),
     );
   }
+}
+
+class EmpresaVinculada {
+  EmpresaVinculada({required this.cnpj, this.razaoSocial, this.fantasia});
+  final String cnpj;
+  final String? razaoSocial;
+  final String? fantasia;
+
+  String get nome => (fantasia != null && fantasia!.isNotEmpty) ? fantasia! : (razaoSocial ?? cnpj);
+
+  factory EmpresaVinculada.fromJson(Map<String, dynamic> j) => EmpresaVinculada(
+        cnpj: _s(j['cnpj']) ?? '',
+        razaoSocial: _s(j['razaoSocial']),
+        fantasia: _s(j['fantasia']),
+      );
 }
 
 class ErroMarketplace {

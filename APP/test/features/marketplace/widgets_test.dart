@@ -33,7 +33,7 @@ class _RepoFalso extends MarketplaceRepository {
       decisoes.add('${p.id}:${aprovar ? 'APROVADO' : 'REPROVADO'}');
 
   @override
-  Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30}) async {
+  Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30, bool todasEmpresas = false}) async {
     cargasPendentes++;
     if (indisponivel) throw NfeMarketException.de(NfeMarketErro.indisponivel);
     return PaginaPedidos.fromJson({

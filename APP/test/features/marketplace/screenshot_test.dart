@@ -22,7 +22,7 @@ class _Repo extends MarketplaceRepository {
   _Repo() : super(MarketplaceSession(NfeMarketApi(), MemoryKeyValueStore()));
 
   @override
-  Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30}) async => PaginaPedidos.fromJson({
+  Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30, bool todasEmpresas = false}) async => PaginaPedidos.fromJson({
         'total': 3,
         'pedidos': [
           {

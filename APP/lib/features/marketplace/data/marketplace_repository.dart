@@ -10,9 +10,12 @@ class MarketplaceRepository {
   static const pacote = {'peso': 0.333, 'altura': 10, 'largura': 20, 'comprimento': 30};
   static const _timeoutLista = Duration(seconds: 45);
 
-  Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30}) async {
+  Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30, bool todasEmpresas = false}) async {
     final r = await session.chamar<dynamic>(cnpj, 'GET', '/pedidos',
-        query: {'nfe': 'pendente', 'aprovado': 'PENDENTE', 'page': pagina, 'limit': 20, 'days': dias},
+        query: {
+          'nfe': 'pendente', 'aprovado': 'PENDENTE', 'page': pagina, 'limit': 20, 'days': dias,
+          if (todasEmpresas) 'todasEmpresas': 1,
+        },
         timeout: _timeoutLista);
     final d = r.data;
     if (d is! Map) throw NfeMarketException.de(NfeMarketErro.servidor);
@@ -21,16 +24,28 @@ class MarketplaceRepository {
 
   Future<void> decidir(String cnpj, Pedido p, {required bool aprovar}) => session.chamar<dynamic>(
         cnpj, 'POST', '/aprovacao',
-        body: {'marketplace': p.marketplace, 'idPedido': p.id, 'aprovado': aprovar ? 'APROVADO' : 'REPROVADO'},
+        body: {
+          'marketplace': p.marketplace, 'idPedido': p.id, 'aprovado': aprovar ? 'APROVADO' : 'REPROVADO',
+          if (p.empresaCnpj != null) 'cnpj': p.empresaCnpj,
+        },
       );
 
   Future<void> aprovarLote(String cnpj, List<Pedido> pedidos) => session.chamar<dynamic>(
         cnpj, 'POST', '/aprovacao/lote',
         body: {
-          'itens': [for (final p in pedidos) {'marketplace': p.marketplace, 'idPedido': p.id}],
+          'itens': [
+            for (final p in pedidos)
+              {'marketplace': p.marketplace, 'idPedido': p.id, if (p.empresaCnpj != null) 'cnpj': p.empresaCnpj},
+          ],
           'aprovado': 'APROVADO',
         },
       );
+
+  Future<List<EmpresaVinculada>> empresasVinculadas(String cnpj) async {
+    final r = await session.chamar<dynamic>(cnpj, 'GET', '/empresas-vinculadas');
+    final lista = (r.data is Map ? (r.data as Map)['empresas'] as List? : null) ?? const [];
+    return lista.whereType<Map>().map((e) => EmpresaVinculada.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
 
   Future<PaginaEmitidas> emitidas(String cnpj,
       {int pagina = 1, int dias = 15, String? marketplace, String? busca}) async {

@@ -36,7 +36,7 @@ class FakeRepo extends MarketplaceRepository {
   ResultadoDevolucao resultadoDevolucao = ResultadoDevolucao();
 
   @override
-  Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30}) async {
+  Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30, bool todasEmpresas = false}) async {
     if (erroPendentes != null) throw erroPendentes!;
     return paginas[pagina - 1];
   }
@@ -97,7 +97,7 @@ class _GateRepo extends FakeRepo {
   Completer<void>? loteGate;
   Completer<void>? dec;
   @override
-  Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30}) =>
+  Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30, bool todasEmpresas = false}) =>
       (pend[dias * 100 + pagina] = Completer()).future;
   @override
   Future<PaginaEmitidas> emitidas(String cnpj, {int pagina = 1, int dias = 15, String? marketplace, String? busca}) =>
