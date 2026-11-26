@@ -69,6 +69,15 @@ class FakeRepo extends MarketplaceRepository {
     return PaginaEmitidas(total: notas.length, notas: notas, marketplaces: const []);
   }
 
+  List<TrocaEnvio> trocasFake = [];
+  int chamadasTrocas = 0;
+
+  @override
+  Future<List<TrocaEnvio>> trocas(String cnpj) async {
+    chamadasTrocas++;
+    return trocasFake;
+  }
+
   @override
   Future<List<DevolucaoPendente>> devolucoesPendentes(String cnpj) async {
     if (erroDevolucoes != null) throw erroDevolucoes!;
@@ -123,6 +132,9 @@ PaginaPedidos pg(List<String> ids, {int? total}) =>
     PaginaPedidos(total: total ?? ids.length, pedidos: ids.map(ped).toList(), erros: []);
 PaginaEmitidas pge(List<int> ids, {int? total, List<String> marketplaces = const []}) =>
     PaginaEmitidas(total: total ?? ids.length, notas: ids.map(nt).toList(), marketplaces: marketplaces);
+TrocaEnvio troca(int id, {String? dataIso, String status = 'GERADO'}) => TrocaEnvio.fromJson(
+      {'ID': id, 'NOME_CLIENTE': 'Cliente $id', 'STATUS': status, if (dataIso != null) 'DT_CRIACAO': dataIso},
+    );
 
 void main() {
   test('carrega, pagina e sabe se tem mais', () async {
@@ -227,6 +239,28 @@ void main() {
     expect(c.destaque, 447);
     expect(c.nota(447)!.numero, '447');
     expect(c.nota(1), isNull);
+  });
+
+  test('itens mescla notas e trocas ordenado por data, mais recente primeiro', () async {
+    final r = FakeRepo()
+      ..notas = [NotaEmitida.fromJson({'ID': 1, 'NNF': '1', 'VNF': 1, 'MARKETPLACE': 'SHOPEE', 'DHEMI': '2026-11-01T00:00:00'})]
+      ..trocasFake = [troca(2, dataIso: '2026-11-03T00:00:00')];
+    final c = EmitidasController(r, '1');
+    await c.carregar();
+    expect(c.itens.first, isA<ItemTroca>());
+    expect(c.itens.last, isA<ItemNota>());
+  });
+
+  test('carregarMais não refaz a busca de trocas', () async {
+    final r = FakeRepo()
+      ..paginasEmitidas = [pge([1], total: 2), pge([2], total: 2)]
+      ..trocasFake = [troca(9)];
+    final c = EmitidasController(r, '1');
+    await c.carregar();
+    final chamadasAntes = r.chamadasTrocas;
+    await c.carregarMais();
+    expect(r.chamadasTrocas, chamadasAntes);
+    expect(c.trocas.single.id, 9);
   });
 
   test('rollback reinsere no índice original mesmo com lista alterada, e restaura total', () async {

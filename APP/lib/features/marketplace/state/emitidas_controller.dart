@@ -16,6 +16,7 @@ class EmitidasController extends ChangeNotifier {
 
   CargaEstado estado = CargaEstado.carregando;
   List<NotaEmitida> notas = [];
+  List<TrocaEnvio> trocas = [];
   int total = 0;
   List<String> marketplaces = [];
   String? marketplaceSelecionado;
@@ -33,6 +34,12 @@ class EmitidasController extends ChangeNotifier {
 
   bool get temMais => notas.length < total;
   bool get selecionando => selecionados.isNotEmpty;
+
+  List<ItemEmitido> get itens {
+    final lista = <ItemEmitido>[...notas.map(ItemNota.new), ...trocas.map(ItemTroca.new)];
+    lista.sort((a, b) => (b.data ?? DateTime(0)).compareTo(a.data ?? DateTime(0)));
+    return lista;
+  }
 
   @override
   void dispose() {
@@ -54,10 +61,15 @@ class EmitidasController extends ChangeNotifier {
     mensagemErro = null;
     notifyListeners();
     try {
-      final pg = await repo.emitidas(cnpj, pagina: 1, dias: dias, marketplace: marketplaceSelecionado, busca: busca);
+      final notasFuture = repo.emitidas(cnpj, pagina: 1, dias: dias, marketplace: marketplaceSelecionado, busca: busca);
+      final trocasFuture = repo.trocas(cnpj).catchError((_) => <TrocaEnvio>[]);
+      final pg = await notasFuture;
+      if (g != _geracao) return;
+      final novasTrocas = await trocasFuture;
       if (g != _geracao) return;
       _pagina = 1;
       notas = pg.notas;
+      trocas = novasTrocas;
       total = pg.total;
       marketplaces = pg.marketplaces;
       selecionados.clear();
