@@ -34,11 +34,21 @@ class FakeRepo extends MarketplaceRepository {
   Object? erroDecidirDevolucao;
   final decisoesDevolucao = <String>[];
   ResultadoDevolucao resultadoDevolucao = ResultadoDevolucao();
+  List<EmpresaVinculada> vinculadas = [];
+  bool? ultimoTodasEmpresas;
+  int chamadasVinculadas = 0;
 
   @override
   Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30, bool todasEmpresas = false}) async {
     if (erroPendentes != null) throw erroPendentes!;
+    ultimoTodasEmpresas = todasEmpresas;
     return paginas[pagina - 1];
+  }
+
+  @override
+  Future<List<EmpresaVinculada>> empresasVinculadas(String cnpj) async {
+    chamadasVinculadas++;
+    return vinculadas;
   }
 
   @override
@@ -179,6 +189,36 @@ void main() {
     expect(c.selecionando, isFalse);
   });
 
+  test('carrega vinculadas uma vez e manda todasEmpresas quando ligado', () async {
+    final r = FakeRepo()
+      ..paginas = [pg(['1'])]
+      ..vinculadas = [EmpresaVinculada(cnpj: '2')];
+    final c = PendentesController(r, '1');
+    await c.carregar();
+    expect(c.vinculadas.single.cnpj, '2');
+    expect(r.ultimoTodasEmpresas, isTrue);
+    await c.carregar();
+    expect(r.chamadasVinculadas, 1);
+  });
+
+  test('alternarTodasEmpresas desliga e recarrega sem o parametro', () async {
+    final r = FakeRepo()
+      ..paginas = [pg(['1']), pg(['1'])]
+      ..vinculadas = [EmpresaVinculada(cnpj: '2')];
+    final c = PendentesController(r, '1');
+    await c.carregar();
+    await c.alternarTodasEmpresas(false);
+    expect(c.verTodasEmpresas, isFalse);
+    expect(r.ultimoTodasEmpresas, isFalse);
+  });
+
+  test('sem vinculadas, nunca manda todasEmpresas mesmo com verTodasEmpresas true', () async {
+    final r = FakeRepo()..paginas = [pg(['1'])];
+    final c = PendentesController(r, '1');
+    await c.carregar();
+    expect(r.ultimoTodasEmpresas, isFalse);
+  });
+
   test('emitidas: destaque e busca por id', () async {
     final r = FakeRepo()..notas = [NotaEmitida.fromJson({'ID': 447, 'NNF': '447', 'VNF': 1, 'MARKETPLACE': 'SHOPEE'})];
     final c = EmitidasController(r, '1');
@@ -227,6 +267,7 @@ void main() {
     final c = PendentesController(r, '1');
     final f7 = c.mudarDias(7);
     final f90 = c.mudarDias(90);
+    await Future<void>.delayed(Duration.zero);
     r.pend[9001]!.complete(pg(['90']));
     await f90;
     r.pend[701]!.complete(pg(['7']));
@@ -348,6 +389,7 @@ void main() {
     final r = _GateRepo();
     final c = PendentesController(r, '1');
     var f = c.carregar();
+    await Future<void>.delayed(Duration.zero);
     r.pend[3001]!.complete(pg(['1'], total: 3));
     await f;
     final fm = c.carregarMais();
@@ -367,6 +409,7 @@ void main() {
     final c = PendentesController(r, '1');
     final f = c.carregar();
     c.dispose();
+    await Future<void>.delayed(Duration.zero);
     r.pend[3001]!.complete(pg(['1']));
     await f;
     final e = EmitidasController(r, '1');
@@ -380,6 +423,7 @@ void main() {
     final r = _GateRepo()..loteGate = Completer();
     final c = PendentesController(r, '1');
     final f = c.carregar();
+    await Future<void>.delayed(Duration.zero);
     r.pend[3001]!.complete(pg(['1', '2', '3']));
     await f;
     c.alternarSelecao(c.pedidos[0]);
@@ -399,6 +443,7 @@ void main() {
     final r = _GateRepo()..dec = Completer();
     final c = PendentesController(r, '1');
     var f = c.carregar();
+    await Future<void>.delayed(Duration.zero);
     r.pend[3001]!.complete(pg(['1', '2']));
     await f;
     final fd = c.decidir(c.pedidos[0], aprovar: true);

@@ -30,9 +30,13 @@ class PendentesController extends ChangeNotifier {
   bool _descartado = false;
   bool aprovandoLote = false;
   final Set<String> selecionados = {};
+  List<EmpresaVinculada> vinculadas = [];
+  bool verTodasEmpresas = true;
+  bool _vinculadasCarregadas = false;
 
   bool get temMais => pedidos.length < total;
   bool get selecionando => selecionados.isNotEmpty;
+  bool get _todasEmpresas => verTodasEmpresas && vinculadas.isNotEmpty;
 
   @override
   void dispose() {
@@ -48,13 +52,22 @@ class PendentesController extends ChangeNotifier {
 
   Future<void> carregar() async {
     final g = ++_geracao;
+    final diasAlvo = dias;
     ultimaCarga = _agora();
     carregandoMais = false;
     estado = CargaEstado.carregando;
     mensagemErro = null;
     notifyListeners();
     try {
-      final pg = await repo.pendentes(cnpj, pagina: 1, dias: dias);
+      if (!_vinculadasCarregadas) {
+        _vinculadasCarregadas = true;
+        try {
+          vinculadas = await repo.empresasVinculadas(cnpj);
+        } catch (_) {
+          // vinculadas são um extra; não impede a tela de mostrar os pendentes
+        }
+      }
+      final pg = await repo.pendentes(cnpj, pagina: 1, dias: diasAlvo, todasEmpresas: _todasEmpresas);
       if (g != _geracao) return;
       _pagina = 1;
       pedidos = pg.pedidos;
@@ -80,7 +93,7 @@ class PendentesController extends ChangeNotifier {
     carregandoMais = true;
     notifyListeners();
     try {
-      final pg = await repo.pendentes(cnpj, pagina: _pagina + 1, dias: dias);
+      final pg = await repo.pendentes(cnpj, pagina: _pagina + 1, dias: dias, todasEmpresas: _todasEmpresas);
       if (g != _geracao) return;
       _pagina += 1;
       final existentes = pedidos.map((p) => p.chave).toSet();
@@ -99,6 +112,12 @@ class PendentesController extends ChangeNotifier {
   Future<void> mudarDias(int d) async {
     if (d == dias) return;
     dias = d;
+    await carregar();
+  }
+
+  Future<void> alternarTodasEmpresas(bool v) async {
+    if (v == verTodasEmpresas) return;
+    verTodasEmpresas = v;
     await carregar();
   }
 
