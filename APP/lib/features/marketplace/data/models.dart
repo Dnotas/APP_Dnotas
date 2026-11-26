@@ -128,6 +128,38 @@ class NotaEmitida {
       );
 }
 
+class DevolucaoPendente {
+  DevolucaoPendente({
+    required this.id, required this.idNfeOriginal, required this.idPedido, required this.marketplace,
+    this.motivo, required this.status, this.detectadoEm, this.nnf, this.serie, this.dhemi,
+  });
+  final int id;
+  final int idNfeOriginal;
+  final String idPedido;
+  final String marketplace;
+  final String? motivo;
+  final String status;
+  final DateTime? detectadoEm;
+  final String? nnf;
+  final String? serie;
+  final DateTime? dhemi;
+
+  bool get aguardando => status == 'AGUARDANDO';
+
+  factory DevolucaoPendente.fromJson(Map<String, dynamic> j) => DevolucaoPendente(
+        id: _i(j['ID']),
+        idNfeOriginal: _i(j['ID_NFE_ORIGINAL']),
+        idPedido: _s(j['ID_PEDIDO']) ?? '',
+        marketplace: (_s(j['MARKETPLACE']) ?? '').toUpperCase(),
+        motivo: _s(j['MOTIVO']),
+        status: _s(j['STATUS']) ?? 'AGUARDANDO',
+        detectadoEm: _dt(j['DETECTADO_EM']),
+        nnf: _s(j['NNF']),
+        serie: _s(j['SERIE']),
+        dhemi: _dt(j['DHEMI']),
+      );
+}
+
 class Cotacao {
   Cotacao({required this.servicoId, required this.nome, required this.preco, this.prazoDias});
   final String servicoId;

@@ -131,6 +131,23 @@ void main() {
     final tokens = fake.chamadas.where((x) => x.path.endsWith('/app/device-token')).map((x) => x.headers['Authorization']).toList();
     expect(tokens, ['Bearer ta', 'Bearer tc']);
   });
+
+  test('devolucoesPendentes', () async {
+    final (repo, a) = montar((r) => respJson(200, {'pendentes': [
+      {'ID': 5, 'ID_NFE_ORIGINAL': 447, 'ID_PEDIDO': '900', 'MARKETPLACE': 'SHOPEE', 'STATUS': 'AGUARDANDO'},
+    ]}));
+    final lista = await repo.devolucoesPendentes(cnpj);
+    expect(a.chamadas.last.path, endsWith('/devolucoes/pendentes'));
+    expect(lista.single.id, 5);
+  });
+
+  test('decidirDevolucao aprovar/rejeitar', () async {
+    final (repo, a) = montar((r) => respJson(200, {'ok': true}));
+    await repo.decidirDevolucao(cnpj, 5, aprovar: true);
+    expect(a.chamadas.last.path, endsWith('/devolucoes/5/aprovar'));
+    await repo.decidirDevolucao(cnpj, 5, aprovar: false);
+    expect(a.chamadas.last.path, endsWith('/devolucoes/5/rejeitar'));
+  });
 }
 
 class _StoreQueFalha extends MemoryKeyValueStore {

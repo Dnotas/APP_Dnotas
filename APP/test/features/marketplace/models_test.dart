@@ -77,4 +77,31 @@ void main() {
     expect(nomeMarketplace('AMAZON'), 'Amazon');
     expect(nomeMarketplace('NOVO'), 'NOVO');
   });
+
+  test('DevolucaoPendente lê colunas maiúsculas e normaliza marketplace', () {
+    final d = DevolucaoPendente.fromJson({
+      'ID': 5, 'ID_NFE_ORIGINAL': 447, 'ID_PEDIDO': '900', 'MARKETPLACE': 'shopee',
+      'MOTIVO': 'Produto com defeito', 'STATUS': 'AGUARDANDO', 'DETECTADO_EM': '2026-11-20T08:00:00',
+      'NNF': '447', 'SERIE': '1', 'DHEMI': '2026-11-10T12:00:00',
+    });
+    expect(d.id, 5);
+    expect(d.idNfeOriginal, 447);
+    expect(d.idPedido, '900');
+    expect(d.marketplace, 'SHOPEE');
+    expect(d.motivo, 'Produto com defeito');
+    expect(d.status, 'AGUARDANDO');
+    expect(d.aguardando, isTrue);
+    expect(d.detectadoEm, isNotNull);
+    expect(d.nnf, '447');
+    expect(d.serie, '1');
+    expect(d.dhemi, isNotNull);
+  });
+
+  test('DevolucaoPendente em andamento não está aguardando', () {
+    final d = DevolucaoPendente.fromJson({
+      'ID': 6, 'ID_NFE_ORIGINAL': 448, 'ID_PEDIDO': '901', 'MARKETPLACE': 'SHEIN', 'STATUS': 'EM_ANDAMENTO',
+    });
+    expect(d.aguardando, isFalse);
+    expect(d.motivo, isNull);
+  });
 }
