@@ -61,6 +61,7 @@ void main() {
   test('nomes de marketplace', () {
     expect(nomeMarketplace('MERCADOLIVRE'), 'Mercado Livre');
     expect(nomeMarketplace('TIKTOK'), 'TikTok Shop');
+    expect(nomeMarketplace('AMAZON'), 'Amazon');
     expect(nomeMarketplace('NOVO'), 'NOVO');
   });
 }

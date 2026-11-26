@@ -6,6 +6,7 @@ const _nomes = {
   'SHEIN': 'Shein',
   'TEMU': 'Temu',
   'YAMPI': 'Yampi',
+  'AMAZON': 'Amazon',
 };
 
 String nomeMarketplace(String codigo) => _nomes[codigo.toUpperCase()] ?? codigo;
