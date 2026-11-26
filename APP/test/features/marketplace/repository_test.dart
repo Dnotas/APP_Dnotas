@@ -155,6 +155,29 @@ void main() {
     await repo.decidirDevolucao(cnpj, 5, aprovar: false);
     expect(a.chamadas.last.path, endsWith('/devolucoes/5/rejeitar'));
   });
+
+  test('imprimirLote manda ids, formato e pacote padrao', () async {
+    final (repo, a) = montar((r) => respBytes(200, [37, 80, 68, 70], 'application/pdf'));
+    final d = await repo.imprimirLote(cnpj, [1, 2, 3]);
+    expect(a.chamadas.last.path, endsWith('/notas/etiquetas-bulk'));
+    expect(a.chamadas.last.data, {'ids': [1, 2, 3], 'formato': '10x15', 'peso': 0.333, 'altura': 10, 'largura': 20, 'comprimento': 30});
+    expect(d.nomeArquivo, 'etiquetas_lote.pdf');
+    expect(d.avisoFalhas, isNull);
+  });
+
+  test('imprimirLote expõe falha parcial sem lançar exceção', () async {
+    final (repo, _) = montar((r) => ResponseBody.fromBytes([37, 80, 68, 70], 200, headers: {
+          Headers.contentTypeHeader: ['application/pdf'],
+          'x-etiquetas-falhas': ['123: servico indisponivel'],
+        }));
+    final d = await repo.imprimirLote(cnpj, [1, 2, 3]);
+    expect(d.avisoFalhas, contains('123'));
+  });
+
+  test('imprimirLote sem nenhuma etiqueta gerada lança NfeMarketException', () async {
+    final (repo, _) = montar((r) => respJson(500, {'error': 'Nenhuma etiqueta pôde ser gerada.', 'falhas': ['1: erro']}));
+    expect(() => repo.imprimirLote(cnpj, [1]), throwsA(isA<NfeMarketException>()));
+  });
 }
 
 class _StoreQueFalha extends MemoryKeyValueStore {

@@ -194,8 +194,9 @@ class Cotacao {
 enum DocumentoTipo { etiquetaDanfe, danfe, xml }
 
 class Documento {
-  Documento({required this.bytes, required this.nomeArquivo, required this.mimeType});
+  Documento({required this.bytes, required this.nomeArquivo, required this.mimeType, this.avisoFalhas});
   final List<int> bytes;
   final String nomeArquivo;
   final String mimeType;
+  final String? avisoFalhas;
 }

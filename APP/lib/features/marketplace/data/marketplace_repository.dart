@@ -69,13 +69,14 @@ class MarketplaceRepository {
     }
   }
 
-  static Documento _doc(List<int>? bytes, {required bool pdf, required String nomeArquivo, required String mimeType}) {
+  static Documento _doc(List<int>? bytes,
+      {required bool pdf, required String nomeArquivo, required String mimeType, String? avisoFalhas}) {
     if (bytes == null || bytes.isEmpty) throw NfeMarketException.de(NfeMarketErro.servidor);
     final ok = pdf
         ? bytes.length >= 4 && bytes[0] == 37 && bytes[1] == 80 && bytes[2] == 68 && bytes[3] == 70
         : _primeiroNaoBranco(bytes) == 60;
     if (!ok) throw NfeMarketException.de(NfeMarketErro.servidor);
-    return Documento(bytes: bytes, nomeArquivo: nomeArquivo, mimeType: mimeType);
+    return Documento(bytes: bytes, nomeArquivo: nomeArquivo, mimeType: mimeType, avisoFalhas: avisoFalhas);
   }
 
   static int? _primeiroNaoBranco(List<int> b) {
@@ -83,6 +84,19 @@ class MarketplaceRepository {
       if (x != 32 && x != 9 && x != 10 && x != 13) return x;
     }
     return null;
+  }
+
+  Future<Documento> imprimirLote(String cnpj, List<int> idsNfe, {String formato = '10x15', Map<String, num>? pacote}) async {
+    final p = pacote ?? MarketplaceRepository.pacote;
+    final r = await session.chamar<List<int>>(cnpj, 'POST', '/notas/etiquetas-bulk',
+        body: {'ids': idsNfe, 'formato': formato, ...p},
+        tipo: ResponseType.bytes, timeout: const Duration(seconds: 90));
+    final falhas = r.headers.value('x-etiquetas-falhas');
+    return _doc(r.data,
+        pdf: true,
+        nomeArquivo: 'etiquetas_lote.pdf',
+        mimeType: 'application/pdf',
+        avisoFalhas: falhas != null ? Uri.decodeComponent(falhas) : null);
   }
 
   Future<void> registrarDispositivo(List<String> cnpjs, String fcmToken, String plataforma) async {

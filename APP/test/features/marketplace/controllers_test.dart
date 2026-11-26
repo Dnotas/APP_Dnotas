@@ -26,6 +26,9 @@ class FakeRepo extends MarketplaceRepository {
   String? ultimoMarketplaceEmitidas;
   String? ultimaBuscaEmitidas;
   int? ultimaPaginaEmitidas;
+  List<int>? ultimoLote;
+  Object? erroImprimirLote;
+  Documento documentoLote = Documento(bytes: const [37, 80, 68, 70], nomeArquivo: 'etiquetas_lote.pdf', mimeType: 'application/pdf');
   List<DevolucaoPendente> devolucoes = [];
   Object? erroDevolucoes;
   Object? erroDecidirDevolucao;
@@ -65,6 +68,13 @@ class FakeRepo extends MarketplaceRepository {
   Future<void> decidirDevolucao(String cnpj, int id, {required bool aprovar}) async {
     if (erroDecidirDevolucao != null) throw erroDecidirDevolucao!;
     decisoesDevolucao.add('$id:$aprovar');
+  }
+
+  @override
+  Future<Documento> imprimirLote(String cnpj, List<int> idsNfe, {String formato = '10x15', Map<String, num>? pacote}) async {
+    if (erroImprimirLote != null) throw erroImprimirLote!;
+    ultimoLote = idsNfe;
+    return documentoLote;
   }
 }
 
@@ -263,6 +273,34 @@ void main() {
     expect(c.busca, '447');
     expect(r.ultimaBuscaEmitidas, '447');
     expect(r.ultimaPaginaEmitidas, 1);
+  });
+
+  test('emitidas: alternarSelecao e imprimirSelecionadas chamam o repo com os ids certos', () async {
+    final r = FakeRepo()..notas = [nt(1), nt(2), nt(3)];
+    final c = EmitidasController(r, '1');
+    await c.carregar();
+    c.alternarSelecao(c.notas[0]);
+    c.alternarSelecao(c.notas[2]);
+    expect(c.selecionando, isTrue);
+    final erro = await c.imprimirSelecionadas();
+    expect(erro, isNull);
+    expect(r.ultimoLote, [1, 3]);
+    expect(c.ultimoDocumentoGerado, r.documentoLote);
+    expect(c.selecionando, isFalse);
+    expect(c.imprimindoLote, isFalse);
+  });
+
+  test('emitidas: imprimirSelecionadas propaga erro sem perder a selecao', () async {
+    final r = FakeRepo()
+      ..notas = [nt(1), nt(2)]
+      ..erroImprimirLote = NfeMarketException.de(NfeMarketErro.rede);
+    final c = EmitidasController(r, '1');
+    await c.carregar();
+    c.alternarSelecao(c.notas[0]);
+    final erro = await c.imprimirSelecionadas();
+    expect(erro, isNotNull);
+    expect(c.selecionando, isTrue);
+    expect(c.selecionados, {c.notas[0].id});
   });
 
   test('emitidas: resposta de carregarMais antiga é descartada ao mudar o filtro no meio', () async {

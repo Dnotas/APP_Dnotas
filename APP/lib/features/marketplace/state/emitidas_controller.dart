@@ -24,11 +24,15 @@ class EmitidasController extends ChangeNotifier {
   int? destaque;
   String? mensagemErro;
   bool carregandoMais = false;
+  bool imprimindoLote = false;
+  Documento? ultimoDocumentoGerado;
   int _pagina = 1;
   int _geracao = 0;
   bool _descartado = false;
+  final Set<int> selecionados = {};
 
   bool get temMais => notas.length < total;
+  bool get selecionando => selecionados.isNotEmpty;
 
   @override
   void dispose() {
@@ -109,6 +113,35 @@ class EmitidasController extends ChangeNotifier {
     if (novaBusca == busca) return;
     busca = novaBusca;
     await carregar();
+  }
+
+  void alternarSelecao(NotaEmitida n) {
+    selecionados.contains(n.id) ? selecionados.remove(n.id) : selecionados.add(n.id);
+    notifyListeners();
+  }
+
+  void sairSelecao() {
+    selecionados.clear();
+    notifyListeners();
+  }
+
+  Future<String?> imprimirSelecionadas({String formato = '10x15', Map<String, num>? pacote}) async {
+    if (imprimindoLote) return null;
+    final ids = {...selecionados};
+    if (ids.isEmpty) return null;
+    imprimindoLote = true;
+    notifyListeners();
+    try {
+      final doc = await repo.imprimirLote(cnpj, ids.toList(), formato: formato, pacote: pacote);
+      ultimoDocumentoGerado = doc;
+      selecionados.removeAll(ids);
+      return null;
+    } catch (e) {
+      return mensagemDe(e);
+    } finally {
+      imprimindoLote = false;
+      notifyListeners();
+    }
   }
 
   void destacar(int? idNfe) {
