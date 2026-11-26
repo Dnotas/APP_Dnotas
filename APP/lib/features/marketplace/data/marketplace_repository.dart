@@ -32,10 +32,18 @@ class MarketplaceRepository {
         },
       );
 
-  Future<List<NotaEmitida>> emitidas(String cnpj, {int dias = 15}) async {
-    final r = await session.chamar<dynamic>(cnpj, 'GET', '/aprovacao/emitidas', query: {'days': dias}, timeout: _timeoutLista);
-    final lista = (r.data is Map ? (r.data as Map)['pedidos'] as List? : null) ?? const [];
-    return lista.whereType<Map>().map((e) => NotaEmitida.fromJson(Map<String, dynamic>.from(e))).toList();
+  Future<PaginaEmitidas> emitidas(String cnpj,
+      {int pagina = 1, int dias = 15, String? marketplace, String? busca}) async {
+    final r = await session.chamar<dynamic>(cnpj, 'GET', '/aprovacao/emitidas', query: {
+      'page': pagina,
+      'limit': 30,
+      'days': dias,
+      if (marketplace != null) 'marketplace': marketplace,
+      if (busca != null && busca.isNotEmpty) 'busca': busca,
+    }, timeout: _timeoutLista);
+    final d = r.data;
+    if (d is! Map) throw NfeMarketException.de(NfeMarketErro.servidor);
+    return PaginaEmitidas.fromJson(Map<String, dynamic>.from(d));
   }
 
   Future<List<Cotacao>> cotacoes(String cnpj, int idNfe) async {

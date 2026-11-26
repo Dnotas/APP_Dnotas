@@ -97,6 +97,14 @@ void main() {
     expect(d.dhemi, isNotNull);
   });
 
+  test('PaginaEmitidas lê total, marketplaces e notas', () {
+    final pg = PaginaEmitidas.fromJson({'total': 2, 'marketplaces': ['SHOPEE', 'SHEIN'],
+      'pedidos': [{'ID': 447, 'NNF': '447', 'MARKETPLACE': 'SHOPEE', 'VNF': 1, 'etiquetaStatus': 'pronta'}]});
+    expect(pg.total, 2);
+    expect(pg.marketplaces, ['SHOPEE', 'SHEIN']);
+    expect(pg.notas.single.id, 447);
+  });
+
   test('DevolucaoPendente em andamento não está aguardando', () {
     final d = DevolucaoPendente.fromJson({
       'ID': 6, 'ID_NFE_ORIGINAL': 448, 'ID_PEDIDO': '901', 'MARKETPLACE': 'SHEIN', 'STATUS': 'EM_ANDAMENTO',

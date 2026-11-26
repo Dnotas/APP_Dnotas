@@ -160,6 +160,22 @@ class DevolucaoPendente {
       );
 }
 
+class PaginaEmitidas {
+  PaginaEmitidas({required this.total, required this.notas, required this.marketplaces});
+  final int total;
+  final List<NotaEmitida> notas;
+  final List<String> marketplaces;
+
+  factory PaginaEmitidas.fromJson(Map<String, dynamic> j) => PaginaEmitidas(
+        total: _i(j['total']),
+        notas: ((j['pedidos'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => NotaEmitida.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
+        marketplaces: ((j['marketplaces'] as List?) ?? const []).whereType<String>().toList(),
+      );
+}
+
 class Cotacao {
   Cotacao({required this.servicoId, required this.nome, required this.preco, this.prazoDias});
   final String servicoId;

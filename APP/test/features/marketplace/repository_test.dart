@@ -44,11 +44,18 @@ void main() {
     });
   });
 
-  test('emitidas', () async {
-    final (repo, a) = montar((r) => respJson(200, {'pedidos': [{'ID': 447, 'NNF': '447', 'MARKETPLACE': 'SHOPEE', 'VNF': 1, 'etiquetaStatus': 'pronta'}]}));
-    final ns = await repo.emitidas(cnpj, dias: 30);
-    expect(a.chamadas.last.queryParameters, {'days': 30});
-    expect(ns.single.etiquetaStatus, EtiquetaStatus.pronta);
+  test('emitidas usa paginacao, filtro e busca', () async {
+    final (repo, a) = montar((r) => respJson(200, {'total': 1, 'marketplaces': ['SHOPEE'],
+      'pedidos': [{'ID': 447, 'NNF': '447', 'MARKETPLACE': 'SHOPEE', 'VNF': 1, 'etiquetaStatus': 'pronta'}]}));
+    final pg = await repo.emitidas(cnpj, pagina: 2, dias: 30, marketplace: 'SHOPEE', busca: '447');
+    expect(a.chamadas.last.queryParameters, {'page': 2, 'limit': 30, 'days': 30, 'marketplace': 'SHOPEE', 'busca': '447'});
+    expect(pg.notas.single.etiquetaStatus, EtiquetaStatus.pronta);
+  });
+
+  test('emitidas sem filtro nem busca não manda esses parâmetros', () async {
+    final (repo, a) = montar((r) => respJson(200, {'total': 0, 'marketplaces': [], 'pedidos': []}));
+    await repo.emitidas(cnpj, dias: 15);
+    expect(a.chamadas.last.queryParameters, {'page': 1, 'limit': 30, 'days': 15});
   });
 
   test('documento etiqueta+danfe manda pacote padrão, formato 10x15 e serviço', () async {
