@@ -147,6 +147,78 @@ class NotaEmitida {
       );
 }
 
+class TrocaEnvio {
+  TrocaEnvio({
+    required this.id, required this.nomeCliente, this.cep, this.cidade, this.uf, this.servico,
+    this.valorFrete, this.codRastreio, this.observacao, required this.status, this.criadoEm,
+  });
+  final int id;
+  final String nomeCliente;
+  final String? cep;
+  final String? cidade;
+  final String? uf;
+  final String? servico;
+  final double? valorFrete;
+  final String? codRastreio;
+  final String? observacao;
+  final String status;
+  final DateTime? criadoEm;
+
+  bool get gerada => status == 'GERADO';
+  bool get reversa => RegExp('revers', caseSensitive: false).hasMatch(servico ?? '');
+
+  factory TrocaEnvio.fromJson(Map<String, dynamic> j) => TrocaEnvio(
+        id: _i(j['ID']),
+        nomeCliente: _s(j['NOME_CLIENTE']) ?? '',
+        cep: _s(j['CEP']),
+        cidade: _s(j['CIDADE']),
+        uf: _s(j['UF']),
+        servico: _s(j['SERVICO']),
+        valorFrete: _dOrNull(j['VALOR_FRETE']),
+        codRastreio: _s(j['COD_RASTREIO']),
+        observacao: _s(j['OBSERVACAO']),
+        status: _s(j['STATUS']) ?? 'AGUARDANDO',
+        criadoEm: _dt(j['DT_CRIACAO']),
+      );
+}
+
+class EnvioParaReversa {
+  EnvioParaReversa({required this.idEnvio, this.codRastreio, this.servico, this.criadoEm, this.nnf, this.destinatario});
+  final int idEnvio;
+  final String? codRastreio;
+  final String? servico;
+  final DateTime? criadoEm;
+  final String? nnf;
+  final String? destinatario;
+
+  factory EnvioParaReversa.fromJson(Map<String, dynamic> j) => EnvioParaReversa(
+        idEnvio: _i(j['ID_ENVIO']),
+        codRastreio: _s(j['COD_RASTREIO']),
+        servico: _s(j['SERVICO']),
+        criadoEm: _dt(j['DT_CRIACAO']),
+        nnf: _s(j['NNF_B08']),
+        destinatario: _s(j['XNOME_E04']),
+      );
+}
+
+sealed class ItemEmitido {
+  DateTime? get data;
+}
+
+class ItemNota extends ItemEmitido {
+  ItemNota(this.nota);
+  final NotaEmitida nota;
+  @override
+  DateTime? get data => nota.emissao;
+}
+
+class ItemTroca extends ItemEmitido {
+  ItemTroca(this.troca);
+  final TrocaEnvio troca;
+  @override
+  DateTime? get data => troca.criadoEm;
+}
+
 class DevolucaoPendente {
   DevolucaoPendente({
     required this.id, required this.idNfeOriginal, required this.idPedido, required this.marketplace,

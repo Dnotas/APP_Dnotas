@@ -221,6 +221,21 @@ void main() {
       throwsA(isA<NfeMarketException>().having((e) => e.tipo, 'tipo', NfeMarketErro.vinculoRevogado)),
     );
   });
+
+  test('trocas', () async {
+    final (repo, a) = montar((r) => respJson(200, {'trocas': [{'ID': 1, 'NOME_CLIENTE': 'Ana', 'STATUS': 'GERADO'}]}));
+    final lista = await repo.trocas(cnpj);
+    expect(a.chamadas.last.path, endsWith('/trocas'));
+    expect(lista.single.id, 1);
+  });
+
+  test('buscarEnviosParaReversa manda a busca na query', () async {
+    final (repo, a) = montar((r) => respJson(200, {'envios': [{'ID_ENVIO': 5, 'COD_RASTREIO': 'AB123'}]}));
+    final lista = await repo.buscarEnviosParaReversa(cnpj, 'Carlos');
+    expect(a.chamadas.last.path, endsWith('/trocas/envios-busca'));
+    expect(a.chamadas.last.queryParameters, {'busca': 'Carlos'});
+    expect(lista.single.idEnvio, 5);
+  });
 }
 
 class _StoreQueFalha extends MemoryKeyValueStore {

@@ -147,6 +147,18 @@ class MarketplaceRepository {
     return ResultadoDevolucao.fromJson(d is Map ? Map<String, dynamic>.from(d) : const {});
   }
 
+  Future<List<TrocaEnvio>> trocas(String cnpj) async {
+    final r = await session.chamar<dynamic>(cnpj, 'GET', '/trocas', timeout: _timeoutLista);
+    final lista = (r.data is Map ? (r.data as Map)['trocas'] as List? : null) ?? const [];
+    return lista.whereType<Map>().map((e) => TrocaEnvio.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<List<EnvioParaReversa>> buscarEnviosParaReversa(String cnpj, String busca) async {
+    final r = await session.chamar<dynamic>(cnpj, 'GET', '/trocas/envios-busca', query: {'busca': busca});
+    final lista = (r.data is Map ? (r.data as Map)['envios'] as List? : null) ?? const [];
+    return lista.whereType<Map>().map((e) => EnvioParaReversa.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
   Future<void> sair(List<String> cnpjs) async {
     for (final c in cnpjs) {
       await session.esquecer(c);

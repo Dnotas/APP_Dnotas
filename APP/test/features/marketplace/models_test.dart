@@ -125,4 +125,26 @@ void main() {
     expect(p.empresaCnpj, '22222222000122');
     expect(p.empresaNome, 'Outra Loja');
   });
+
+  test('TrocaEnvio distingue reversa de troca normal pelo texto do servico', () {
+    final normal = TrocaEnvio.fromJson({'ID': 1, 'NOME_CLIENTE': 'Ana', 'SERVICO': 'Correios PAC', 'STATUS': 'GERADO'});
+    final reversa = TrocaEnvio.fromJson({'ID': 2, 'NOME_CLIENTE': 'Bia', 'SERVICO': 'PAC Reverso', 'STATUS': 'AGUARDANDO'});
+    expect(normal.reversa, isFalse);
+    expect(normal.gerada, isTrue);
+    expect(reversa.reversa, isTrue);
+    expect(reversa.gerada, isFalse);
+  });
+
+  test('EnvioParaReversa lê colunas do join com NFE_IDENTIF_V/NFE_DEST_V', () {
+    final e = EnvioParaReversa.fromJson({'ID_ENVIO': 5, 'COD_RASTREIO': 'AB123', 'SERVICO': 'Correios SEDEX', 'NNF_B08': '447', 'XNOME_E04': 'Carlos'});
+    expect(e.idEnvio, 5);
+    expect(e.destinatario, 'Carlos');
+  });
+
+  test('ItemEmitido.data vem da nota ou da troca', () {
+    final nota = NotaEmitida.fromJson({'ID': 1, 'NNF': '1', 'MARKETPLACE': 'SHOPEE', 'VNF': 1, 'DHEMI': '2026-11-01T10:00:00'});
+    final troca = TrocaEnvio.fromJson({'ID': 2, 'NOME_CLIENTE': 'Ana', 'STATUS': 'GERADO', 'DT_CRIACAO': '2026-11-02T10:00:00'});
+    expect(ItemNota(nota).data, nota.emissao);
+    expect(ItemTroca(troca).data, troca.criadoEm);
+  });
 }
