@@ -23,7 +23,7 @@ class EstadoView extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(icone, size: 40, color: DnColors.textSecondary),
+                      Icon(icone, size: 64, color: Colors.grey),
                       const SizedBox(height: DnSpace.md),
                       Text(
                         mensagem,
@@ -34,7 +34,7 @@ class EstadoView extends StatelessWidget {
                         const SizedBox(height: DnSpace.lg),
                         OutlinedButton(
                           onPressed: onAcao,
-                          style: estiloContorno(cor: DnColors.textPrimary),
+                          style: estiloContorno(),
                           child: Text(acao!),
                         ),
                       ],

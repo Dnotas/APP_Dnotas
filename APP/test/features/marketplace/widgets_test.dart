@@ -216,11 +216,11 @@ void main() {
     await abrirComDestino(t, AcaoNota.escolherServico);
     expect(find.text('Correios PAC'), findsOneWidget);
     expect(find.text('Correios SEDEX'), findsWidgets); // também aparece no cartão da nota
-    final gerar = find.widgetWithText(FilledButton, 'Gerar etiqueta');
-    expect(t.widget<FilledButton>(gerar).onPressed, isNull);
+    final gerar = find.widgetWithText(ElevatedButton, 'Gerar etiqueta');
+    expect(t.widget<ElevatedButton>(gerar).onPressed, isNull);
     await t.tap(find.text('Correios PAC'));
     await t.pump();
-    expect(t.widget<FilledButton>(gerar).onPressed, isNotNull);
+    expect(t.widget<ElevatedButton>(gerar).onPressed, isNotNull);
   });
 
   testWidgets('push de nota fora do período amplia para 90 dias e abre os downloads', (t) async {

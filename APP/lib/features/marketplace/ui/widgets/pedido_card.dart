@@ -45,7 +45,7 @@ class PedidoCard extends StatelessWidget {
                 '#${pedido.id}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: MkTexto.mono.copyWith(fontSize: 12, color: DnColors.textSecondary),
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
               ),
             ),
           ],
@@ -68,7 +68,7 @@ class PedidoCard extends StatelessWidget {
           children: [
             Text(
               formatarMoeda(pedido.valor),
-              style: MkTexto.mono.copyWith(fontSize: 20, fontWeight: FontWeight.w700, color: DnColors.textPrimary),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
             ),
             Flexible(
               child: Text(
@@ -96,7 +96,7 @@ class PedidoCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: FilledButton(onPressed: onAprovar, style: estiloPrimario(), child: const Text('Aprovar')),
+                child: ElevatedButton(onPressed: onAprovar, style: estiloPrimario(), child: const Text('Aprovar')),
               ),
               const SizedBox(width: DnSpace.sm),
               Expanded(
@@ -115,9 +115,7 @@ class PedidoCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: DnColors.surface,
           borderRadius: raio,
-          border: selecionado
-              ? Border.all(color: DnColors.action, width: 1.5)
-              : Border.all(color: DnColors.border),
+          border: Border.all(color: selecionado ? DnColors.action : Colors.transparent, width: 1.5),
         ),
         child: Material(
           color: Colors.transparent,
@@ -161,14 +159,14 @@ class _Chip extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 160),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: DnColors.surfaceRaised,
-          borderRadius: BorderRadius.circular(DnRadius.pill),
+          color: Colors.white.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
           texto,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 12, color: DnColors.textPrimary),
+          style: const TextStyle(fontSize: 12, color: Colors.white),
         ),
       );
 }

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 class DnColors {
   static const bg = Color(0xFF121212);
-  static const surface = Color(0xFF1E1E1E);
+  static const surface = Color(0xFF1A1A1A);
+  /// Barra/Sheet/AppBar do tema (#1E1E1E).
+  static const chrome = Color(0xFF1E1E1E);
   static const surfaceRaised = Color(0xFF2A2A2A);
-  static const border = Color(0xFF424242);
+  static const border = Color(0xFF2A2A2A);
   static const textPrimary = Color(0xFFFFFFFF);
   static const textSecondary = Color(0xFF9E9E9E);
   static const action = Color(0xFFFFFFFF);
@@ -16,8 +18,8 @@ class DnColors {
 
 class DnRadius {
   static const card = 12.0;
-  static const button = 10.0;
-  static const pill = 999.0;
+  static const button = 8.0;
+  static const pill = 12.0;
 }
 
 class DnSpace {

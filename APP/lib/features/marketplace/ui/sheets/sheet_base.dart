@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/tokens.dart';
 
-/// Bottom sheet padrão do Marketplace: fundo `surface`, cantos superiores arredondados e alça.
+/// Bottom sheet padrão do Marketplace: fundo #1E1E1E, cantos superiores arredondados e alça.
 Future<T?> abrirSheet<T>(BuildContext context, WidgetBuilder builder) => showModalBottomSheet<T>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: DnColors.surface,
+      backgroundColor: DnColors.chrome,
       barrierColor: const Color(0x99000000),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(top: false, child: builder(ctx)),

@@ -19,7 +19,7 @@ class BarraSelecao extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: const BoxDecoration(
-          color: DnColors.surfaceRaised,
+          color: DnColors.chrome,
           border: Border(top: BorderSide(color: DnColors.border)),
         ),
         child: SafeArea(
@@ -33,8 +33,8 @@ class BarraSelecao extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('$quantidade',
-                        style: MkTexto.mono.copyWith(
-                            fontSize: 18, fontWeight: FontWeight.w700, color: DnColors.textPrimary, height: 1.1)),
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold, color: DnColors.textPrimary, height: 1.1)),
                     Text(
                       quantidade == 1 ? 'selecionado' : 'selecionados',
                       style: const TextStyle(fontSize: 12, color: DnColors.textSecondary),
@@ -57,7 +57,7 @@ class BarraSelecao extends StatelessWidget {
                       ),
                       const SizedBox(width: DnSpace.xs),
                       Flexible(
-                        child: FilledButton(
+                        child: ElevatedButton(
                           onPressed: aprovando ? null : onAprovar,
                           style: estiloPrimario().copyWith(
                             padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14)),
@@ -70,7 +70,7 @@ class BarraSelecao extends StatelessWidget {
                                 opacity: aprovando ? 0 : 1,
                                 child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Aprovar selecionados')),
                               ),
-                              if (aprovando) const SpinnerPequeno(cor: DnColors.textSecondary),
+                              if (aprovando) const SpinnerPequeno(cor: DnColors.onAction),
                             ],
                           ),
                         ),

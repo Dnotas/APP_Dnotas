@@ -11,7 +11,6 @@ import 'reports_screen.dart';
 import 'chat_screen.dart';
 import 'boletos_screen.dart';
 import '../core/nav/app_navigation.dart';
-import '../core/theme/tokens.dart';
 import '../features/marketplace/data/marketplace_repository.dart';
 import '../features/marketplace/marketplace_dispositivo.dart';
 import '../features/marketplace/push/marketplace_push.dart';
@@ -183,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin, Widget
                 radius: 22,
                 child: CircleAvatar(
                   radius: 16,
-                  backgroundColor: DnColors.surfaceRaised,
+                  backgroundColor: Colors.white.withOpacity(0.1),
                   child: Text(
                     _iniciais(authProvider.currentCompanyName ?? 'DNOTAS'),
                     style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
@@ -210,33 +209,16 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin, Widget
           const BoletosScreen(),
         ],
       ),
-      bottomNavigationBar: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          iconTheme: WidgetStateProperty.resolveWith(
-            (s) => IconThemeData(
-              color: s.contains(WidgetState.selected) ? DnColors.textPrimary : DnColors.textSecondary,
-            ),
-          ),
-          labelTextStyle: WidgetStateProperty.resolveWith(
-            (s) => TextStyle(
-              fontSize: 12,
-              fontWeight: s.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
-              color: s.contains(WidgetState.selected) ? DnColors.textPrimary : DnColors.textSecondary,
-            ),
-          ),
-        ),
-        child: NavigationBar(
-          selectedIndex: nav.aba.index,
-          onDestinationSelected: (i) => nav.irPara(AbaApp.values[i]),
-          backgroundColor: DnColors.surface,
-          indicatorColor: DnColors.surfaceRaised,
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Chat'),
-            NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Marketplace'),
-            NavigationDestination(icon: Icon(Icons.bar_chart_outlined), label: 'Relatórios'),
-            NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Boletos'),
-          ],
-        ),
+      bottomNavigationBar: BottomNavigationBar(
+        type: BottomNavigationBarType.fixed,
+        currentIndex: nav.aba.index,
+        onTap: (i) => nav.irPara(AbaApp.values[i]),
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.chat_bubble_outline), label: 'Chat'),
+          BottomNavigationBarItem(icon: Icon(Icons.storefront_outlined), label: 'Marketplace'),
+          BottomNavigationBarItem(icon: Icon(Icons.folder_outlined), label: 'Relatórios'),
+          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: 'Boletos'),
+        ],
       ),
     );
   }

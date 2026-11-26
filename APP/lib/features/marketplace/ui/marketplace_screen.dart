@@ -238,7 +238,6 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
           final indisponivel =
               _pendentes.estado == CargaEstado.indisponivel || _emitidas.estado == CargaEstado.indisponivel;
           return Scaffold(
-            backgroundColor: DnColors.bg,
             body: AnimatedSwitcher(
               duration: dur,
               child: indisponivel
@@ -274,31 +273,10 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
     final qtd = pend.total > pend.pedidos.length ? pend.total : pend.pedidos.length;
     final emPendentes = _aba == MarketplaceAba.pendentes;
 
-    final segmentos = SegmentedButton<MarketplaceAba>(
-      segments: [
-        ButtonSegment(
-          value: MarketplaceAba.pendentes,
-          label: Text(mostraContagem ? 'Pendentes ($qtd)' : 'Pendentes', maxLines: 1),
-        ),
-        const ButtonSegment(value: MarketplaceAba.emitidas, label: Text('Emitidas', maxLines: 1)),
-      ],
-      selected: {_aba},
-      showSelectedIcon: false,
-      onSelectionChanged: (s) => setState(() => _aba = s.first),
-      style: ButtonStyle(
-        backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? DnColors.action : DnColors.surface,
-        ),
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? DnColors.onAction : DnColors.textSecondary,
-        ),
-        overlayColor: const WidgetStatePropertyAll(Color(0x14FFFFFF)),
-        side: const WidgetStatePropertyAll(BorderSide(color: DnColors.border)),
-        shape: const WidgetStatePropertyAll(StadiumBorder()),
-        textStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: DnSpace.md)),
-        visualDensity: VisualDensity.compact,
-      ),
+    final segmentos = _SeletorAbas(
+      aba: _aba,
+      rotuloPendentes: mostraContagem ? 'Pendentes ($qtd)' : 'Pendentes',
+      onSelecionar: (a) => setState(() => _aba = a),
     );
 
     final chip = PeriodoChip(
@@ -306,36 +284,80 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
       onSelecionar: (d) => emPendentes ? pend.mudarDias(d) : _emitidas.mudarDias(d),
     );
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(DnSpace.lg, DnSpace.md, DnSpace.lg, 0),
-      child: LayoutBuilder(
-        builder: (context, c) {
-          if (c.maxWidth >= 440) {
-            return Row(children: [segmentos, const Spacer(), chip]);
-          }
-          // telas estreitas: o seletor ocupa a largura e o período desce para a linha de legenda
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        segmentos,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(DnSpace.lg, DnSpace.sm, DnSpace.lg, 0),
+          child: Row(
             children: [
-              segmentos,
-              const SizedBox(height: DnSpace.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      emPendentes ? 'AGUARDANDO APROVAÇÃO' : 'NOTAS EMITIDAS',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: MkTexto.rotulo,
-                    ),
-                  ),
-                  chip,
-                ],
+              Expanded(
+                child: Text(
+                  emPendentes ? 'AGUARDANDO APROVAÇÃO' : 'NOTAS EMITIDAS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MkTexto.rotulo,
+                ),
               ),
+              chip,
             ],
-          );
-        },
-      ),
+          ),
+        ),
+      ],
     );
   }
+}
+
+/// Seletor com a aparência do `TabBar` de Boletos: faixa #1E1E1E, rótulo branco e
+/// indicador branco de 2 px na aba ativa; a inativa fica em cinza.
+class _SeletorAbas extends StatelessWidget {
+  const _SeletorAbas({required this.aba, required this.rotuloPendentes, required this.onSelecionar});
+  final MarketplaceAba aba;
+  final String rotuloPendentes;
+  final ValueChanged<MarketplaceAba> onSelecionar;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: DnColors.chrome,
+        child: Row(
+          children: [
+            Expanded(child: _Aba(rotuloPendentes, aba == MarketplaceAba.pendentes, () => onSelecionar(MarketplaceAba.pendentes))),
+            Expanded(child: _Aba('Emitidas', aba == MarketplaceAba.emitidas, () => onSelecionar(MarketplaceAba.emitidas))),
+          ],
+        ),
+      );
+}
+
+class _Aba extends StatelessWidget {
+  const _Aba(this.texto, this.ativa, this.onToque);
+  final String texto;
+  final bool ativa;
+  final VoidCallback onToque;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: ativa,
+        child: InkWell(
+          onTap: onToque,
+          child: Container(
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: ativa ? Colors.white : Colors.transparent, width: 2)),
+            ),
+            child: Text(
+              texto,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: ativa ? Colors.white : Colors.grey,
+              ),
+            ),
+          ),
+        ),
+      );
 }

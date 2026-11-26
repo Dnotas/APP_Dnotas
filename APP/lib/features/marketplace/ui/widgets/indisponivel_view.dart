@@ -16,7 +16,7 @@ class IndisponivelView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.storefront_outlined, size: 48, color: DnColors.textSecondary),
+              const Icon(Icons.storefront_outlined, size: 64, color: Colors.grey),
               const SizedBox(height: DnSpace.lg),
               const Text(
                 'Recurso ainda não disponível para sua conta',
@@ -30,7 +30,7 @@ class IndisponivelView extends StatelessWidget {
                 style: TextStyle(fontSize: 14, color: DnColors.textSecondary, height: 1.4),
               ),
               const SizedBox(height: DnSpace.xl),
-              FilledButton(
+              ElevatedButton(
                 onPressed: onFalarComContabilidade,
                 style: estiloPrimario(altura: 48),
                 child: const Text('Falar com a contabilidade'),

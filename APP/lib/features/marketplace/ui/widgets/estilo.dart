@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/tokens.dart';
 
-/// Estilos compartilhados do Marketplace (monocromático, números monoespaçados).
+/// Estilos compartilhados do Marketplace (mesma linguagem visual do restante do app).
 class MkTexto {
-  static const mono = TextStyle(fontFamily: 'monospace', fontFeatures: [FontFeature.tabularFigures()]);
+  static const mono = TextStyle();
   static const rotulo = TextStyle(
-    fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.2, color: DnColors.textSecondary,
+    fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.8, color: DnColors.textSecondary,
   );
   static const secundario = TextStyle(fontSize: 13, color: DnColors.textSecondary, height: 1.3);
 }
@@ -33,22 +33,17 @@ String formatarDataHora(DateTime d) {
 Duration duracaoMovimento(BuildContext context, Duration d) =>
     MediaQuery.disableAnimationsOf(context) ? Duration.zero : d;
 
-ButtonStyle estiloPrimario({double altura = 44}) => FilledButton.styleFrom(
-      backgroundColor: DnColors.action,
-      foregroundColor: DnColors.onAction,
-      disabledBackgroundColor: DnColors.border,
-      disabledForegroundColor: DnColors.textSecondary,
+/// Para ElevatedButton: herda branco/preto e raio 8 do tema; só fixa a altura mínima.
+ButtonStyle estiloPrimario({double altura = 44}) => ElevatedButton.styleFrom(
       minimumSize: Size(0, altura),
       padding: const EdgeInsets.symmetric(horizontal: DnSpace.lg),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DnRadius.button)),
-      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     );
 
 ButtonStyle estiloContorno({double altura = 44, Color cor = DnColors.textSecondary}) => OutlinedButton.styleFrom(
       foregroundColor: cor,
       minimumSize: Size(0, altura),
       padding: const EdgeInsets.symmetric(horizontal: DnSpace.lg),
-      side: const BorderSide(color: DnColors.border),
+      side: BorderSide(color: Colors.grey.shade800),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DnRadius.button)),
       textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     );

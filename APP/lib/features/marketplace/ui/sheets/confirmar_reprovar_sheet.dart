@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/tokens.dart';
+import '../../../../utils/app_theme.dart';
 import '../../data/models.dart';
 import '../widgets/estilo.dart';
 import 'sheet_base.dart';
@@ -32,17 +33,17 @@ class ConfirmarReprovarSheet extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(false),
-                    style: estiloContorno(altura: 48, cor: DnColors.textPrimary),
+                    style: estiloContorno(altura: 48),
                     child: const Text('Cancelar'),
                   ),
                 ),
                 const SizedBox(width: DnSpace.sm),
                 Expanded(
-                  child: FilledButton(
+                  child: ElevatedButton(
                     onPressed: () => Navigator.of(context).pop(true),
                     style: estiloPrimario(altura: 48).copyWith(
-                      backgroundColor: const WidgetStatePropertyAll(DnColors.danger),
-                      foregroundColor: const WidgetStatePropertyAll(DnColors.onAction),
+                      backgroundColor: const WidgetStatePropertyAll(AppTheme.primaryRed),
+                      foregroundColor: const WidgetStatePropertyAll(Colors.white),
                     ),
                     child: const Text('Reprovar'),
                   ),

@@ -153,7 +153,7 @@ class _Item extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: destaque ? DnColors.surface : DnColors.surfaceRaised,
+                    color: destaque ? DnColors.chrome : DnColors.surfaceRaised,
                     borderRadius: BorderRadius.circular(DnRadius.button),
                   ),
                   child: Icon(icone, size: 20, color: destaque ? DnColors.warning : DnColors.textPrimary),

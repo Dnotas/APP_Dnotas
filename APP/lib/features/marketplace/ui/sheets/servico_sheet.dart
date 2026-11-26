@@ -119,11 +119,11 @@ class _ServicoSheetState extends State<ServicoSheet> {
         Padding(
           padding: const EdgeInsets.fromLTRB(DnSpace.xl, DnSpace.lg, DnSpace.xl, DnSpace.lg),
           child: Builder(
-            builder: (botaoContext) => FilledButton(
+            builder: (botaoContext) => ElevatedButton(
               onPressed: _escolhido == null || _gerando ? null : () => _gerar(botaoContext),
               style: estiloPrimario(altura: 48),
               child: _gerando
-                  ? const SpinnerPequeno(cor: DnColors.textSecondary, tamanho: 18)
+                  ? const SpinnerPequeno(cor: DnColors.onAction, tamanho: 18)
                   : const Text('Gerar etiqueta'),
             ),
           ),
@@ -144,7 +144,7 @@ class _ServicoSheetState extends State<ServicoSheet> {
         color: DnColors.surfaceRaised,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(DnRadius.card),
-          side: BorderSide(color: selecionada ? DnColors.action : DnColors.border, width: selecionada ? 1.5 : 1),
+          side: selecionada ? const BorderSide(color: DnColors.action, width: 1.5) : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -162,7 +162,7 @@ class _ServicoSheetState extends State<ServicoSheet> {
                               fontSize: 15, fontWeight: FontWeight.w600, color: DnColors.textPrimary)),
                       if (detalhe != null) ...[
                         const SizedBox(height: 2),
-                        Text(detalhe, style: MkTexto.mono.copyWith(fontSize: 13, color: DnColors.textSecondary)),
+                        Text(detalhe, style: MkTexto.secundario),
                       ],
                     ],
                   ),

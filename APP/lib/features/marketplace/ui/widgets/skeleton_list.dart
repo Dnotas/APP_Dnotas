@@ -55,7 +55,6 @@ class _Fantasma extends StatelessWidget {
         decoration: BoxDecoration(
           color: DnColors.surface,
           borderRadius: BorderRadius.circular(DnRadius.card),
-          border: Border.all(color: DnColors.border),
         ),
         child: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,

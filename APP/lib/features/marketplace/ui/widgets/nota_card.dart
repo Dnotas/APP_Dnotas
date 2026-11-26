@@ -70,10 +70,8 @@ class _NotaCardState extends State<NotaCard> with SingleTickerProviderStateMixin
           decoration: BoxDecoration(
             color: DnColors.surface,
             borderRadius: raio,
-            border: Border.all(
-              color: Color.lerp(DnColors.border, DnColors.action, t)!,
-              width: 1 + 0.5 * t,
-            ),
+            // largura fixa (borda transparente em repouso) para o cartão não mudar de tamanho
+            border: Border.all(color: Color.lerp(Colors.transparent, DnColors.action, t)!, width: 1.5),
           ),
           child: child,
         );
@@ -109,7 +107,7 @@ class _NotaCardState extends State<NotaCard> with SingleTickerProviderStateMixin
                 const SizedBox(height: DnSpace.md),
                 Text(
                   formatarMoeda(n.valor),
-                  style: MkTexto.mono.copyWith(fontSize: 18, fontWeight: FontWeight.w700, color: DnColors.textPrimary),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
               ],
             ),
