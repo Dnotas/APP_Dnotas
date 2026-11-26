@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../../../core/nav/app_navigation.dart';
 import '../../../core/theme/tokens.dart';
 import '../data/marketplace_repository.dart';
+import '../state/devolucoes_controller.dart';
 import '../state/emitidas_controller.dart';
 import '../state/pendentes_controller.dart';
+import 'devolucoes_view.dart';
 import 'emitidas_view.dart';
 import 'pendentes_view.dart';
 import 'sheets/downloads_sheet.dart';
@@ -43,6 +45,7 @@ class MarketplaceScreen extends StatefulWidget {
 class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindingObserver {
   late PendentesController _pendentes;
   late EmitidasController _emitidas;
+  late DevolucoesController _devolucoes;
   MarketplaceAba _aba = MarketplaceAba.pendentes;
   bool _destinoAgendado = false;
   StreamSubscription<Map<String, dynamic>>? _pushes;
@@ -59,6 +62,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
   void _criarControllers() {
     _pendentes = PendentesController(widget.repo, widget.cnpj, agora: widget.agora)..carregar();
     _emitidas = EmitidasController(widget.repo, widget.cnpj, agora: widget.agora)..carregar();
+    _devolucoes = DevolucoesController(widget.repo, widget.cnpj, agora: widget.agora)..carregar();
   }
 
   void _ouvirPushes() {
@@ -80,6 +84,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
         if (pe.estado != CargaEstado.carregando && !pe.selecionando && !pe.aprovandoLote) pe.carregar();
       case 'etiqueta_pronta' || 'escolher_servico' || 'lote_resumo':
         if (_emitidas.estado != CargaEstado.carregando) _emitidas.carregar();
+      case 'devolucao_detectada':
+        if (_devolucoes.estado != CargaEstado.carregando) _devolucoes.carregar();
     }
   }
 
@@ -89,14 +95,19 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
     final agora = widget.agora();
     bool antiga(DateTime? ultima) =>
         ultima == null || agora.difference(ultima) >= MarketplaceScreen.validadeDaCarga;
-    if (_aba == MarketplaceAba.pendentes) {
-      final pe = _pendentes;
-      if (pe.estado == CargaEstado.carregando || pe.selecionando || pe.aprovandoLote) return;
-      if (antiga(pe.ultimaCarga)) pe.carregar();
-    } else {
-      final em = _emitidas;
-      if (em.estado == CargaEstado.carregando) return;
-      if (antiga(em.ultimaCarga)) em.carregar();
+    switch (_aba) {
+      case MarketplaceAba.pendentes:
+        final pe = _pendentes;
+        if (pe.estado == CargaEstado.carregando || pe.selecionando || pe.aprovandoLote) return;
+        if (antiga(pe.ultimaCarga)) pe.carregar();
+      case MarketplaceAba.emitidas:
+        final em = _emitidas;
+        if (em.estado == CargaEstado.carregando) return;
+        if (antiga(em.ultimaCarga)) em.carregar();
+      case MarketplaceAba.devolucoes:
+        final de = _devolucoes;
+        if (de.estado == CargaEstado.carregando) return;
+        if (antiga(de.ultimaCarga)) de.carregar();
     }
   }
 
@@ -121,11 +132,12 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
   Future<void> _tentarNovamente() async {
     final pe = _pendentes;
     final em = _emitidas;
+    final de = _devolucoes;
     try {
       await widget.repo.session.esquecer(widget.cnpj);
     } catch (_) {}
-    if (!mounted || pe != _pendentes || em != _emitidas) return;
-    await Future.wait([pe.carregar(), em.carregar()]);
+    if (!mounted || pe != _pendentes || em != _emitidas || de != _devolucoes) return;
+    await Future.wait([pe.carregar(), em.carregar(), de.carregar()]);
   }
 
   @override
@@ -133,7 +145,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
     super.didUpdateWidget(old);
     if (old.pushEmPrimeiroPlano != widget.pushEmPrimeiroPlano) _ouvirPushes();
     if (old.cnpj == widget.cnpj) return;
-    final antigos = [_pendentes, _emitidas];
+    final antigos = [_pendentes, _emitidas, _devolucoes];
     _criarControllers();
     // descarta depois do frame, quando os providers já soltaram os antigos
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -149,6 +161,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
     _pushes?.cancel();
     _pendentes.dispose();
     _emitidas.dispose();
+    _devolucoes.dispose();
     super.dispose();
   }
 
@@ -175,6 +188,11 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
     if (d.aba == MarketplaceAba.pendentes) {
       final pe = _pendentes;
       await _recarregarOuAguardar(pe, () => pe.estado == CargaEstado.carregando, pe.carregar);
+      return;
+    }
+    if (d.aba == MarketplaceAba.devolucoes) {
+      final de = _devolucoes;
+      await _recarregarOuAguardar(de, () => de.estado == CargaEstado.carregando, de.carregar);
       return;
     }
     final em = _emitidas;
@@ -231,12 +249,14 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
       providers: [
         ChangeNotifierProvider<PendentesController>.value(value: _pendentes),
         ChangeNotifierProvider<EmitidasController>.value(value: _emitidas),
+        ChangeNotifierProvider<DevolucoesController>.value(value: _devolucoes),
       ],
       child: ListenableBuilder(
-        listenable: Listenable.merge([_pendentes, _emitidas]),
+        listenable: Listenable.merge([_pendentes, _emitidas, _devolucoes]),
         builder: (context, _) {
-          final indisponivel =
-              _pendentes.estado == CargaEstado.indisponivel || _emitidas.estado == CargaEstado.indisponivel;
+          final indisponivel = _pendentes.estado == CargaEstado.indisponivel ||
+              _emitidas.estado == CargaEstado.indisponivel ||
+              _devolucoes.estado == CargaEstado.indisponivel;
           return Scaffold(
             body: AnimatedSwitcher(
               duration: dur,
@@ -253,9 +273,12 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
                         Expanded(
                           child: AnimatedSwitcher(
                             duration: dur,
-                            child: _aba == MarketplaceAba.pendentes
-                                ? const PendentesView(key: ValueKey(MarketplaceAba.pendentes))
-                                : const EmitidasView(key: ValueKey(MarketplaceAba.emitidas)),
+                            child: switch (_aba) {
+                              MarketplaceAba.pendentes => const PendentesView(key: ValueKey(MarketplaceAba.pendentes)),
+                              MarketplaceAba.emitidas => const EmitidasView(key: ValueKey(MarketplaceAba.emitidas)),
+                              MarketplaceAba.devolucoes =>
+                                const DevolucoesView(key: ValueKey(MarketplaceAba.devolucoes)),
+                            },
                           ),
                         ),
                       ],
@@ -271,18 +294,27 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
     final pend = _pendentes;
     final mostraContagem = pend.estado == CargaEstado.pronto || pend.estado == CargaEstado.vazio;
     final qtd = pend.total > pend.pedidos.length ? pend.total : pend.pedidos.length;
-    final emPendentes = _aba == MarketplaceAba.pendentes;
+    final mostraContagemDevolucao =
+        _devolucoes.estado == CargaEstado.pronto || _devolucoes.estado == CargaEstado.vazio;
 
     final segmentos = _SeletorAbas(
       aba: _aba,
       rotuloPendentes: mostraContagem ? 'Pendentes ($qtd)' : 'Pendentes',
+      rotuloDevolucoes: mostraContagemDevolucao ? 'Devoluções (${_devolucoes.pendentes.length})' : 'Devoluções',
       onSelecionar: (a) => setState(() => _aba = a),
     );
 
-    final chip = PeriodoChip(
-      dias: emPendentes ? pend.dias : _emitidas.dias,
-      onSelecionar: (d) => emPendentes ? pend.mudarDias(d) : _emitidas.mudarDias(d),
-    );
+    final (rotulo, chip) = switch (_aba) {
+      MarketplaceAba.pendentes => (
+          'AGUARDANDO APROVAÇÃO',
+          PeriodoChip(dias: pend.dias, onSelecionar: pend.mudarDias),
+        ),
+      MarketplaceAba.emitidas => (
+          'NOTAS EMITIDAS',
+          PeriodoChip(dias: _emitidas.dias, onSelecionar: _emitidas.mudarDias),
+        ),
+      MarketplaceAba.devolucoes => ('DEVOLUÇÕES PENDENTES', null),
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -294,13 +326,13 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
             children: [
               Expanded(
                 child: Text(
-                  emPendentes ? 'AGUARDANDO APROVAÇÃO' : 'NOTAS EMITIDAS',
+                  rotulo,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: MkTexto.rotulo,
                 ),
               ),
-              chip,
+              if (chip != null) chip,
             ],
           ),
         ),
@@ -312,9 +344,15 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
 /// Seletor com a aparência do `TabBar` de Boletos: faixa #1E1E1E, rótulo branco e
 /// indicador branco de 2 px na aba ativa; a inativa fica em cinza.
 class _SeletorAbas extends StatelessWidget {
-  const _SeletorAbas({required this.aba, required this.rotuloPendentes, required this.onSelecionar});
+  const _SeletorAbas({
+    required this.aba,
+    required this.rotuloPendentes,
+    required this.rotuloDevolucoes,
+    required this.onSelecionar,
+  });
   final MarketplaceAba aba;
   final String rotuloPendentes;
+  final String rotuloDevolucoes;
   final ValueChanged<MarketplaceAba> onSelecionar;
 
   @override
@@ -324,6 +362,7 @@ class _SeletorAbas extends StatelessWidget {
           children: [
             Expanded(child: _Aba(rotuloPendentes, aba == MarketplaceAba.pendentes, () => onSelecionar(MarketplaceAba.pendentes))),
             Expanded(child: _Aba('Emitidas', aba == MarketplaceAba.emitidas, () => onSelecionar(MarketplaceAba.emitidas))),
+            Expanded(child: _Aba(rotuloDevolucoes, aba == MarketplaceAba.devolucoes, () => onSelecionar(MarketplaceAba.devolucoes))),
           ],
         ),
       );

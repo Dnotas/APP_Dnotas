@@ -28,6 +28,11 @@ void main() {
         const MarketplaceDestino(aba: MarketplaceAba.pendentes, cnpj: '38344607000161'));
   });
 
+  test('devolucao_detectada → devoluções', () {
+    expect(destinoDoPush({'tipo': 'devolucao_detectada', 'idPedido': '7', 'cnpj': '38344607000161'}),
+        const MarketplaceDestino(aba: MarketplaceAba.devolucoes, cnpj: '38344607000161'));
+  });
+
   test('tipos de outras áreas ou idNfe inválido', () {
     expect(destinoDoPush({'tipo': 'relatorio_pronto'}), isNull);
     expect(destinoDoPush({}), isNull);

@@ -14,6 +14,7 @@ import 'package:dnotas_app/features/marketplace/ui/compartilhar.dart';
 import 'package:dnotas_app/features/marketplace/ui/marketplace_screen.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/pedido_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/nota_card.dart';
+import 'package:dnotas_app/features/marketplace/ui/widgets/devolucao_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/indisponivel_view.dart';
 
 Widget wrap(Widget w) => MaterialApp(theme: ThemeData.dark(), home: Scaffold(body: SingleChildScrollView(child: w)));
@@ -60,6 +61,12 @@ class _RepoFalso extends MarketplaceRepository {
 
   @override
   Future<List<Cotacao>> cotacoes(String cnpj, int idNfe) async => [];
+
+  @override
+  Future<List<DevolucaoPendente>> devolucoesPendentes(String cnpj) async {
+    if (indisponivel) throw NfeMarketException.de(NfeMarketErro.indisponivel);
+    return [];
+  }
 }
 
 void main() {
@@ -116,6 +123,29 @@ void main() {
       onAprovar: () {}, onReprovar: () {}, onToque: () {}, onToqueLongo: () {},
     )));
     expect(find.byIcon(Icons.warning_amber), findsNothing);
+  });
+
+  testWidgets('DevolucaoCard aguardando mostra ações; em andamento não mostra', (t) async {
+    final aguardando = DevolucaoPendente.fromJson({
+      'ID': 5, 'ID_NFE_ORIGINAL': 447, 'ID_PEDIDO': '900', 'MARKETPLACE': 'SHOPEE',
+      'MOTIVO': 'Produto com defeito', 'STATUS': 'AGUARDANDO', 'NNF': '447', 'SERIE': '1',
+    });
+    var aprovou = false, rejeitou = false;
+    await t.pumpWidget(wrap(DevolucaoCard(
+      devolucao: aguardando, onAprovar: () => aprovou = true, onRejeitar: () => rejeitou = true,
+    )));
+    expect(find.text('Aprovar e emitir'), findsOneWidget);
+    expect(find.text('Rejeitar'), findsOneWidget);
+    await t.tap(find.text('Aprovar e emitir'));
+    await t.tap(find.text('Rejeitar'));
+    expect(aprovou && rejeitou, isTrue);
+
+    final emAndamento = DevolucaoPendente.fromJson({
+      'ID': 6, 'ID_NFE_ORIGINAL': 448, 'ID_PEDIDO': '901', 'MARKETPLACE': 'SHEIN', 'STATUS': 'EM_ANDAMENTO',
+    });
+    await t.pumpWidget(wrap(DevolucaoCard(devolucao: emAndamento, onAprovar: () {}, onRejeitar: () {})));
+    expect(find.text('Aprovar e emitir'), findsNothing);
+    expect(find.text('Rejeitar'), findsNothing);
   });
 
   NotaEmitida nota(String status) => NotaEmitida.fromJson({

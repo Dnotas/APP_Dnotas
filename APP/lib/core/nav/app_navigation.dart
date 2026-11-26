@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 enum AbaApp { chat, marketplace, relatorios, boletos }
 
-enum MarketplaceAba { pendentes, emitidas }
+enum MarketplaceAba { pendentes, emitidas, devolucoes }
 
 enum AcaoNota { nenhuma, downloads, escolherServico }
 

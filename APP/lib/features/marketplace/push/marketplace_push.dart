@@ -17,6 +17,7 @@ MarketplaceDestino? destinoDoPush(Map<String, dynamic> data) {
         cnpj: cnpj),
     'lote_resumo' => MarketplaceDestino(aba: MarketplaceAba.emitidas, cnpj: cnpj),
     'erro_emissao' => MarketplaceDestino(aba: MarketplaceAba.pendentes, cnpj: cnpj),
+    'devolucao_detectada' => MarketplaceDestino(aba: MarketplaceAba.devolucoes, cnpj: cnpj),
     _ => null,
   };
 }
