@@ -51,6 +51,10 @@ class PedidoCard extends StatelessWidget {
             ),
           ],
         ),
+        if (pedido.empresaNome != null) ...[
+          const SizedBox(height: 2),
+          Text(pedido.empresaNome!, maxLines: 1, overflow: TextOverflow.ellipsis, style: MkTexto.secundario),
+        ],
         const SizedBox(height: DnSpace.md),
         Text(
           pedido.comprador.isEmpty ? 'Comprador não informado' : pedido.comprador,

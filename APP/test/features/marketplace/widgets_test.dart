@@ -35,6 +35,7 @@ class _RepoFalso extends MarketplaceRepository {
   @override
   Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30, bool todasEmpresas = false}) async {
     cargasPendentes++;
+    ultimoTodasEmpresas = todasEmpresas;
     if (indisponivel) throw NfeMarketException.de(NfeMarketErro.indisponivel);
     return PaginaPedidos.fromJson({
       'total': 1,
@@ -81,12 +82,17 @@ class _RepoFalso extends MarketplaceRepository {
   List<DevolucaoPendente> devolucoes = [];
   ResultadoDevolucao resultadoDevolucao = ResultadoDevolucao();
   final decisoesDevolucao = <String>[];
+  List<EmpresaVinculada> vinculadas = [];
+  bool? ultimoTodasEmpresas;
 
   @override
   Future<List<DevolucaoPendente>> devolucoesPendentes(String cnpj) async {
     if (indisponivel) throw NfeMarketException.de(NfeMarketErro.indisponivel);
     return devolucoes;
   }
+
+  @override
+  Future<List<EmpresaVinculada>> empresasVinculadas(String cnpj) async => vinculadas;
 
   @override
   Future<ResultadoDevolucao> decidirDevolucao(String cnpj, int id, {required bool aprovar}) async {
@@ -156,6 +162,24 @@ void main() {
       onAprovar: () {}, onReprovar: () {}, onToque: () {}, onToqueLongo: () {},
     )));
     expect(find.byIcon(Icons.warning_amber), findsNothing);
+  });
+
+  testWidgets('PedidoCard mostra o nome da empresa vinculada quando o pedido é dela', (t) async {
+    final deVinculada = Pedido.fromJson({
+      'id': '1', 'marketplace': 'SHOPEE', 'valor': 1, 'itens': 1,
+      'empresa_cnpj': '22222222000122', 'empresa_nome': 'Outra Loja',
+    });
+    await t.pumpWidget(wrap(PedidoCard(
+      pedido: deVinculada, selecionado: false, modoSelecao: false,
+      onAprovar: () {}, onReprovar: () {}, onToque: () {}, onToqueLongo: () {},
+    )));
+    expect(find.text('Outra Loja'), findsOneWidget);
+
+    await t.pumpWidget(wrap(PedidoCard(
+      pedido: pedido, selecionado: false, modoSelecao: false,
+      onAprovar: () {}, onReprovar: () {}, onToque: () {}, onToqueLongo: () {},
+    )));
+    expect(find.text('Outra Loja'), findsNothing);
   });
 
   testWidgets('DevolucaoCard aguardando mostra ações; em andamento não mostra', (t) async {
@@ -248,6 +272,30 @@ void main() {
     expect(find.text('João Souza'), findsOneWidget);
     expect(find.text('Pendentes (1)'), findsOneWidget);
     expect(find.text('Shopee'), findsOneWidget);
+  });
+
+  testWidgets('sem empresas vinculadas, não mostra o switch de ver todas juntas', (t) async {
+    await t.pumpWidget(tela(_RepoFalso()));
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Ver pedidos das empresas vinculadas juntos'), findsNothing);
+  });
+
+  testWidgets('com empresas vinculadas, o switch aparece e alterna todasEmpresas', (t) async {
+    final repo = _RepoFalso()..vinculadas = [EmpresaVinculada(cnpj: '2', fantasia: 'Loja B')];
+    await t.pumpWidget(tela(repo));
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Ver pedidos das empresas vinculadas juntos'), findsOneWidget);
+    expect(repo.ultimoTodasEmpresas, isTrue);
+
+    await t.tap(find.byType(Switch));
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(repo.ultimoTodasEmpresas, isFalse);
   });
 
   testWidgets('MarketplaceScreen mostra Indisponível quando a conta não tem acesso', (t) async {

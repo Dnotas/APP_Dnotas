@@ -368,6 +368,22 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
               onChanged: _aoDigitarBusca,
             ),
           ),
+        if (_aba == MarketplaceAba.pendentes && pend.vinculadas.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(DnSpace.md, 0, DnSpace.lg, 0),
+            child: Row(
+              children: [
+                Switch(value: pend.verTodasEmpresas, onChanged: pend.alternarTodasEmpresas),
+                const Expanded(
+                  child: Text(
+                    'Ver pedidos das empresas vinculadas juntos',
+                    maxLines: 2,
+                    style: TextStyle(fontSize: 13, color: DnColors.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
