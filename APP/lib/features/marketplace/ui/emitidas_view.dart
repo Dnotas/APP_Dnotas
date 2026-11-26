@@ -100,7 +100,14 @@ class _EmitidasViewState extends State<EmitidasView> {
     };
   }
 
-  Widget _lista(EmitidasController c) => RefreshIndicator(
+  Widget _lista(EmitidasController c) {
+    final total = c.notas.length + (c.carregandoMais ? 1 : 0);
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        if (n.metrics.axis == Axis.vertical && n.metrics.extentAfter < 300) c.carregarMais();
+        return false;
+      },
+      child: RefreshIndicator(
         onRefresh: () => _atualizar(c),
         color: DnColors.textPrimary,
         backgroundColor: DnColors.surfaceRaised,
@@ -108,9 +115,15 @@ class _EmitidasViewState extends State<EmitidasView> {
           controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(DnSpace.lg),
-          itemCount: c.notas.length,
+          itemCount: total,
           separatorBuilder: (_, __) => const SizedBox(height: DnSpace.md),
           itemBuilder: (context, i) {
+            if (i >= c.notas.length) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: DnSpace.sm),
+                child: Center(child: SpinnerPequeno(cor: DnColors.textSecondary, tamanho: 20)),
+              );
+            }
             final n = c.notas[i];
             return KeyedSubtree(
               key: _chave(n.id),
@@ -122,5 +135,7 @@ class _EmitidasViewState extends State<EmitidasView> {
             );
           },
         ),
-      );
+      ),
+    );
+  }
 }

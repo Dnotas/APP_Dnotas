@@ -43,6 +43,10 @@ class _RepoFalso extends MarketplaceRepository {
   }
 
   List<NotaEmitida> notas = [];
+  List<PaginaEmitidas>? paginasEmitidas;
+  String? ultimoMarketplaceEmitidas;
+  String? ultimaBuscaEmitidas;
+  int? ultimaPaginaEmitidas;
 
   bool soEm90Dias = false;
   final servicosPedidos = <String?>[];
@@ -51,8 +55,12 @@ class _RepoFalso extends MarketplaceRepository {
   Future<PaginaEmitidas> emitidas(String cnpj,
       {int pagina = 1, int dias = 15, String? marketplace, String? busca}) async {
     cargasEmitidas++;
+    ultimoMarketplaceEmitidas = marketplace;
+    ultimaBuscaEmitidas = busca;
+    ultimaPaginaEmitidas = pagina;
+    if (paginasEmitidas != null) return paginasEmitidas![pagina - 1];
     final lista = soEm90Dias && dias != 90 ? <NotaEmitida>[] : notas;
-    return PaginaEmitidas(total: lista.length, notas: lista, marketplaces: const []);
+    return PaginaEmitidas(total: lista.length, notas: lista, marketplaces: const ['SHOPEE', 'SHEIN']);
   }
 
   @override
@@ -236,6 +244,60 @@ void main() {
     expect(repo.decisoes, ['555:APROVADO']);
     expect(find.text('João Souza'), findsNothing);
     expect(find.text('Nenhum pedido aguardando aprovação'), findsOneWidget);
+  });
+
+  Future<void> _irParaEmitidas(WidgetTester t, _RepoFalso repo) async {
+    final nav = AppNavigation()..abrirMarketplace(const MarketplaceDestino(aba: MarketplaceAba.emitidas));
+    await t.pumpWidget(tela(repo, nav));
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('Emitidas: filtro por marketplace chama mudarMarketplace', (t) async {
+    final repo = _RepoFalso()..notas = [nota('pronta')];
+    await _irParaEmitidas(t, repo);
+    expect(find.text('Todos'), findsOneWidget);
+
+    await t.tap(find.text('Todos'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Shein'));
+    await t.pumpAndSettle();
+
+    expect(repo.ultimoMarketplaceEmitidas, 'SHEIN');
+    expect(find.text('Shein'), findsOneWidget);
+  });
+
+  testWidgets('Emitidas: busca com debounce chama mudarBusca', (t) async {
+    final repo = _RepoFalso()..notas = [nota('pronta')];
+    await _irParaEmitidas(t, repo);
+
+    await t.enterText(find.byType(TextField), '447');
+    await t.pump(const Duration(milliseconds: 500));
+
+    expect(repo.ultimaBuscaEmitidas, '447');
+  });
+
+  testWidgets('Emitidas: rola até o fim e carrega mais', (t) async {
+    t.view.physicalSize = const Size(360, 780);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final n1 = NotaEmitida.fromJson({'ID': 1, 'NNF': '1', 'MARKETPLACE': 'SHOPEE', 'DESTINATARIO': 'Um', 'VNF': 1, 'etiquetaStatus': 'nao_iniciada'});
+    final n2 = NotaEmitida.fromJson({'ID': 2, 'NNF': '2', 'MARKETPLACE': 'SHOPEE', 'DESTINATARIO': 'Dois', 'VNF': 1, 'etiquetaStatus': 'nao_iniciada'});
+    final repo = _RepoFalso()
+      ..paginasEmitidas = [
+        PaginaEmitidas(total: 2, notas: [n1], marketplaces: const []),
+        PaginaEmitidas(total: 2, notas: [n2], marketplaces: const []),
+      ];
+    await _irParaEmitidas(t, repo);
+    expect(find.text('Um'), findsOneWidget);
+    expect(find.text('Dois'), findsNothing);
+
+    await t.drag(find.byType(ListView), const Offset(0, -2000));
+    await t.pumpAndSettle();
+
+    expect(repo.ultimaPaginaEmitidas, 2);
+    expect(find.text('Dois'), findsOneWidget);
   });
 
   Future<_RepoFalso> abrirComDestino(WidgetTester t, AcaoNota acao,

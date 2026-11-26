@@ -14,6 +14,7 @@ import 'sheets/downloads_sheet.dart';
 import 'sheets/servico_sheet.dart';
 import 'widgets/estilo.dart';
 import 'widgets/indisponivel_view.dart';
+import 'widgets/marketplace_filtro_chip.dart';
 import 'widgets/periodo_chip.dart';
 
 class MarketplaceScreen extends StatefulWidget {
@@ -50,6 +51,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
   bool _destinoAgendado = false;
   StreamSubscription<Map<String, dynamic>>? _pushes;
   AbaApp? _abaAppAnterior;
+  final _buscaController = TextEditingController();
+  Timer? _buscaDebounce;
 
   @override
   void initState() {
@@ -159,6 +162,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _pushes?.cancel();
+    _buscaDebounce?.cancel();
+    _buscaController.dispose();
     _pendentes.dispose();
     _emitidas.dispose();
     _devolucoes.dispose();
@@ -304,16 +309,25 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
       onSelecionar: (a) => setState(() => _aba = a),
     );
 
-    final (rotulo, chip) = switch (_aba) {
+    final emEmitidas = _aba == MarketplaceAba.emitidas;
+    final (rotulo, chips) = switch (_aba) {
       MarketplaceAba.pendentes => (
           'AGUARDANDO APROVAÇÃO',
-          PeriodoChip(dias: pend.dias, onSelecionar: pend.mudarDias),
+          [PeriodoChip(dias: pend.dias, onSelecionar: pend.mudarDias)],
         ),
       MarketplaceAba.emitidas => (
           'NOTAS EMITIDAS',
-          PeriodoChip(dias: _emitidas.dias, onSelecionar: _emitidas.mudarDias),
+          [
+            MarketplaceFiltroChip(
+              selecionado: _emitidas.marketplaceSelecionado,
+              opcoes: _emitidas.marketplaces,
+              onSelecionar: _emitidas.mudarMarketplace,
+            ),
+            const SizedBox(width: DnSpace.xs),
+            PeriodoChip(dias: _emitidas.dias, onSelecionar: _emitidas.mudarDias),
+          ],
         ),
-      MarketplaceAba.devolucoes => ('DEVOLUÇÕES PENDENTES', null),
+      MarketplaceAba.devolucoes => ('DEVOLUÇÕES PENDENTES', const <Widget>[]),
     };
 
     return Column(
@@ -332,12 +346,35 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
                   style: MkTexto.rotulo,
                 ),
               ),
-              if (chip != null) chip,
+              ...chips,
             ],
           ),
         ),
+        if (emEmitidas)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(DnSpace.lg, DnSpace.md, DnSpace.lg, 0),
+            child: TextField(
+              controller: _buscaController,
+              style: const TextStyle(color: DnColors.textPrimary, fontSize: 14),
+              decoration: InputDecoration(
+                hintText: 'Buscar por pedido, NNF ou ID...',
+                hintStyle: const TextStyle(color: DnColors.textSecondary, fontSize: 14),
+                prefixIcon: const Icon(Icons.search, color: DnColors.textSecondary, size: 20),
+                filled: true,
+                fillColor: DnColors.surfaceRaised,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none),
+              ),
+              onChanged: _aoDigitarBusca,
+            ),
+          ),
       ],
     );
+  }
+
+  void _aoDigitarBusca(String texto) {
+    _buscaDebounce?.cancel();
+    _buscaDebounce = Timer(const Duration(milliseconds: 400), () => _emitidas.mudarBusca(texto));
   }
 }
 
