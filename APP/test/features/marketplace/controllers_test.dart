@@ -8,8 +8,11 @@ import 'package:dnotas_app/features/marketplace/data/marketplace_session.dart';
 import 'package:dnotas_app/features/marketplace/data/marketplace_repository.dart';
 import 'package:dnotas_app/features/marketplace/state/pendentes_controller.dart';
 import 'package:dnotas_app/features/marketplace/state/emitidas_controller.dart';
+import 'package:dnotas_app/features/marketplace/state/devolucoes_controller.dart';
 
 Pedido ped(String id) => Pedido.fromJson({'id': id, 'marketplace': 'SHOPEE', 'valor': 10, 'itens': 1});
+DevolucaoPendente dev(int id) =>
+    DevolucaoPendente.fromJson({'ID': id, 'ID_NFE_ORIGINAL': id, 'ID_PEDIDO': '$id', 'MARKETPLACE': 'SHOPEE', 'STATUS': 'AGUARDANDO'});
 
 class FakeRepo extends MarketplaceRepository {
   FakeRepo() : super(MarketplaceSession(NfeMarketApi(), MemoryKeyValueStore()));
@@ -19,6 +22,10 @@ class FakeRepo extends MarketplaceRepository {
   final decisoes = <String>[];
   List<Pedido>? lote;
   List<NotaEmitida> notas = [];
+  List<DevolucaoPendente> devolucoes = [];
+  Object? erroDevolucoes;
+  Object? erroDecidirDevolucao;
+  final decisoesDevolucao = <String>[];
 
   @override
   Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30}) async {
@@ -37,6 +44,18 @@ class FakeRepo extends MarketplaceRepository {
 
   @override
   Future<List<NotaEmitida>> emitidas(String cnpj, {int dias = 15}) async => notas;
+
+  @override
+  Future<List<DevolucaoPendente>> devolucoesPendentes(String cnpj) async {
+    if (erroDevolucoes != null) throw erroDevolucoes!;
+    return devolucoes;
+  }
+
+  @override
+  Future<void> decidirDevolucao(String cnpj, int id, {required bool aprovar}) async {
+    if (erroDecidirDevolucao != null) throw erroDecidirDevolucao!;
+    decisoesDevolucao.add('$id:$aprovar');
+  }
 }
 
 
@@ -268,5 +287,40 @@ void main() {
     expect(await fd, isNotNull);
     expect(c.pedidos.map((p) => p.id), ['2', '5']);
     expect(c.total, 2);
+  });
+
+  test('devolucoes: carrega e decide com remoção otimista', () async {
+    final r = FakeRepo()..devolucoes = [dev(5), dev(6)];
+    final c = DevolucoesController(r, '1');
+    await c.carregar();
+    expect(c.estado, CargaEstado.pronto);
+    expect(c.pendentes.map((d) => d.id), [5, 6]);
+    final erro = await c.decidir(dev(5), aprovar: true);
+    expect(erro, isNull);
+    expect(c.pendentes.map((d) => d.id), [6]);
+    expect(r.decisoesDevolucao, ['5:true']);
+  });
+
+  test('devolucoes: lista vazia → vazio', () async {
+    final c = DevolucoesController(FakeRepo(), '1');
+    await c.carregar();
+    expect(c.estado, CargaEstado.vazio);
+  });
+
+  test('devolucoes: indisponível', () async {
+    final c = DevolucoesController(FakeRepo()..erroDevolucoes = NfeMarketException.de(NfeMarketErro.indisponivel), '1');
+    await c.carregar();
+    expect(c.estado, CargaEstado.indisponivel);
+  });
+
+  test('devolucoes: decidir desfaz remoção em erro', () async {
+    final r = FakeRepo()..devolucoes = [dev(5)];
+    final c = DevolucoesController(r, '1');
+    await c.carregar();
+    r.erroDecidirDevolucao = NfeMarketException.de(NfeMarketErro.rede);
+    final erro = await c.decidir(dev(5), aprovar: false);
+    expect(erro, isNotNull);
+    expect(c.pendentes.map((d) => d.id), [5]);
+    expect(c.estado, CargaEstado.pronto);
   });
 }
