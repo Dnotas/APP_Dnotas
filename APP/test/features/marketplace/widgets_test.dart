@@ -48,9 +48,11 @@ class _RepoFalso extends MarketplaceRepository {
   final servicosPedidos = <String?>[];
 
   @override
-  Future<List<NotaEmitida>> emitidas(String cnpj, {int dias = 15}) async {
+  Future<PaginaEmitidas> emitidas(String cnpj,
+      {int pagina = 1, int dias = 15, String? marketplace, String? busca}) async {
     cargasEmitidas++;
-    return soEm90Dias && dias != 90 ? [] : notas;
+    final lista = soEm90Dias && dias != 90 ? <NotaEmitida>[] : notas;
+    return PaginaEmitidas(total: lista.length, notas: lista, marketplaces: const []);
   }
 
   @override

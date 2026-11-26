@@ -52,11 +52,15 @@ class _Repo extends MarketplaceRepository {
       });
 
   @override
-  Future<List<NotaEmitida>> emitidas(String cnpj, {int dias = 15}) async => [
-        _nota(447, 'SHOPEE', 'Mariana Alves Ribeiro', 189.9, 'pronta', 'Correios SEDEX', 24.9),
-        _nota(446, 'NUVEMSHOP', 'Carlos Eduardo Lima', 1249.0, 'aguardando_servico', null, null),
-        _nota(445, 'MERCADO_LIVRE', 'Fernanda Souza', 76.5, 'nao_iniciada', null, null),
-      ];
+  Future<PaginaEmitidas> emitidas(String cnpj,
+      {int pagina = 1, int dias = 15, String? marketplace, String? busca}) async {
+    final notas = [
+      _nota(447, 'SHOPEE', 'Mariana Alves Ribeiro', 189.9, 'pronta', 'Correios SEDEX', 24.9),
+      _nota(446, 'NUVEMSHOP', 'Carlos Eduardo Lima', 1249.0, 'aguardando_servico', null, null),
+      _nota(445, 'MERCADO_LIVRE', 'Fernanda Souza', 76.5, 'nao_iniciada', null, null),
+    ];
+    return PaginaEmitidas(total: notas.length, notas: notas, marketplaces: const []);
+  }
 
   static NotaEmitida _nota(int id, String mkt, String dest, double v, String st, String? serv, double? frete) =>
       NotaEmitida.fromJson({

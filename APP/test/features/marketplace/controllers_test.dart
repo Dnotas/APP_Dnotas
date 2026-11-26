@@ -22,6 +22,10 @@ class FakeRepo extends MarketplaceRepository {
   final decisoes = <String>[];
   List<Pedido>? lote;
   List<NotaEmitida> notas = [];
+  List<PaginaEmitidas>? paginasEmitidas;
+  String? ultimoMarketplaceEmitidas;
+  String? ultimaBuscaEmitidas;
+  int? ultimaPaginaEmitidas;
   List<DevolucaoPendente> devolucoes = [];
   Object? erroDevolucoes;
   Object? erroDecidirDevolucao;
@@ -43,7 +47,13 @@ class FakeRepo extends MarketplaceRepository {
   Future<void> aprovarLote(String cnpj, List<Pedido> pedidos) async => lote = pedidos;
 
   @override
-  Future<List<NotaEmitida>> emitidas(String cnpj, {int dias = 15}) async => notas;
+  Future<PaginaEmitidas> emitidas(String cnpj, {int pagina = 1, int dias = 15, String? marketplace, String? busca}) async {
+    ultimaPaginaEmitidas = pagina;
+    ultimoMarketplaceEmitidas = marketplace;
+    ultimaBuscaEmitidas = busca;
+    if (paginasEmitidas != null) return paginasEmitidas![pagina - 1];
+    return PaginaEmitidas(total: notas.length, notas: notas, marketplaces: const []);
+  }
 
   @override
   Future<List<DevolucaoPendente>> devolucoesPendentes(String cnpj) async {
@@ -71,14 +81,15 @@ class _SlowRepo extends FakeRepo {
 
 class _GateRepo extends FakeRepo {
   final pend = <int, Completer<PaginaPedidos>>{}; // chave: dias*100+pagina
-  final emit = <int, Completer<List<NotaEmitida>>>{};
+  final emit = <int, Completer<PaginaEmitidas>>{}; // chave: dias*100+pagina
   Completer<void>? loteGate;
   Completer<void>? dec;
   @override
   Future<PaginaPedidos> pendentes(String cnpj, {int pagina = 1, int dias = 30}) =>
       (pend[dias * 100 + pagina] = Completer()).future;
   @override
-  Future<List<NotaEmitida>> emitidas(String cnpj, {int dias = 15}) => (emit[dias] = Completer()).future;
+  Future<PaginaEmitidas> emitidas(String cnpj, {int pagina = 1, int dias = 15, String? marketplace, String? busca}) =>
+      (emit[dias * 100 + pagina] = Completer()).future;
   @override
   Future<void> aprovarLote(String cnpj, List<Pedido> pedidos) => loteGate!.future;
   @override
@@ -88,6 +99,8 @@ class _GateRepo extends FakeRepo {
 NotaEmitida nt(int id) => NotaEmitida.fromJson({'ID': id, 'NNF': '$id', 'VNF': 1, 'MARKETPLACE': 'SHOPEE'});
 PaginaPedidos pg(List<String> ids, {int? total}) =>
     PaginaPedidos(total: total ?? ids.length, pedidos: ids.map(ped).toList(), erros: []);
+PaginaEmitidas pge(List<int> ids, {int? total, List<String> marketplaces = const []}) =>
+    PaginaEmitidas(total: total ?? ids.length, notas: ids.map(nt).toList(), marketplaces: marketplaces);
 
 void main() {
   test('carrega, pagina e sabe se tem mais', () async {
@@ -215,11 +228,56 @@ void main() {
     final c = EmitidasController(r, '1');
     final f7 = c.mudarDias(7);
     final f90 = c.mudarDias(90);
-    r.emit[90]!.complete([nt(90)]);
+    r.emit[9001]!.complete(pge([90]));
     await f90;
-    r.emit[7]!.complete([nt(7)]);
+    r.emit[701]!.complete(pge([7]));
     await f7;
     expect(c.notas.map((n) => n.id), [90]);
+  });
+
+  test('emitidas: carregarMais concatena sem duplicar', () async {
+    final r = FakeRepo()..paginasEmitidas = [pge([1], total: 2), pge([2], total: 2)];
+    final c = EmitidasController(r, '1');
+    await c.carregar();
+    expect(c.temMais, isTrue);
+    await c.carregarMais();
+    expect(c.notas.map((n) => n.id), [1, 2]);
+    expect(c.temMais, isFalse);
+  });
+
+  test('emitidas: mudarMarketplace recarrega do zero e reseta paginacao', () async {
+    final r = FakeRepo()..notas = [nt(1)];
+    final c = EmitidasController(r, '1');
+    await c.carregar();
+    await c.mudarMarketplace('SHOPEE');
+    expect(c.marketplaceSelecionado, 'SHOPEE');
+    expect(r.ultimoMarketplaceEmitidas, 'SHOPEE');
+    expect(r.ultimaPaginaEmitidas, 1);
+  });
+
+  test('emitidas: mudarBusca recarrega do zero', () async {
+    final r = FakeRepo()..notas = [nt(1)];
+    final c = EmitidasController(r, '1');
+    await c.carregar();
+    await c.mudarBusca('447');
+    expect(c.busca, '447');
+    expect(r.ultimaBuscaEmitidas, '447');
+    expect(r.ultimaPaginaEmitidas, 1);
+  });
+
+  test('emitidas: resposta de carregarMais antiga é descartada ao mudar o filtro no meio', () async {
+    final r = _GateRepo();
+    final c = EmitidasController(r, '1');
+    var f = c.carregar();
+    r.emit[1501]!.complete(pge([1], total: 3));
+    await f;
+    final fm = c.carregarMais();
+    final fc = c.mudarMarketplace('SHOPEE');
+    r.emit[1501]!.complete(pge([9], total: 3));
+    await fc;
+    r.emit[1502]!.complete(pge([2], total: 3));
+    await fm;
+    expect(c.notas.map((n) => n.id), [9]);
   });
 
   test('carregarMais em voo e depois carregar: página antiga não é anexada', () async {
@@ -250,7 +308,7 @@ void main() {
     final e = EmitidasController(r, '1');
     final fe = e.carregar();
     e.dispose();
-    r.emit[15]!.complete([nt(1)]);
+    r.emit[1501]!.complete(pge([1]));
     await fe;
   });
 

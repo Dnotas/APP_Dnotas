@@ -16,11 +16,19 @@ class EmitidasController extends ChangeNotifier {
 
   CargaEstado estado = CargaEstado.carregando;
   List<NotaEmitida> notas = [];
+  int total = 0;
+  List<String> marketplaces = [];
+  String? marketplaceSelecionado;
+  String? busca;
   int dias = 15;
   int? destaque;
   String? mensagemErro;
+  bool carregandoMais = false;
+  int _pagina = 1;
   int _geracao = 0;
   bool _descartado = false;
+
+  bool get temMais => notas.length < total;
 
   @override
   void dispose() {
@@ -37,13 +45,17 @@ class EmitidasController extends ChangeNotifier {
   Future<void> carregar() async {
     final g = ++_geracao;
     ultimaCarga = _agora();
+    carregandoMais = false;
     estado = CargaEstado.carregando;
     mensagemErro = null;
     notifyListeners();
     try {
-      final novas = await repo.emitidas(cnpj, dias: dias);
+      final pg = await repo.emitidas(cnpj, pagina: 1, dias: dias, marketplace: marketplaceSelecionado, busca: busca);
       if (g != _geracao) return;
-      notas = novas;
+      _pagina = 1;
+      notas = pg.notas;
+      total = pg.total;
+      marketplaces = pg.marketplaces;
       estado = notas.isEmpty ? CargaEstado.vazio : CargaEstado.pronto;
     } on NfeMarketException catch (e) {
       if (g != _geracao) return;
@@ -57,9 +69,45 @@ class EmitidasController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> carregarMais() async {
+    if (carregandoMais || !temMais) return;
+    final g = _geracao;
+    carregandoMais = true;
+    notifyListeners();
+    try {
+      final pg = await repo.emitidas(cnpj,
+          pagina: _pagina + 1, dias: dias, marketplace: marketplaceSelecionado, busca: busca);
+      if (g != _geracao) return;
+      _pagina += 1;
+      final existentes = notas.map((n) => n.id).toSet();
+      notas = [...notas, ...pg.notas.where((n) => !existentes.contains(n.id))];
+      total = pg.total;
+    } catch (_) {
+      // mantém o que já está na tela; o usuário pode rolar de novo
+    } finally {
+      if (g == _geracao) {
+        carregandoMais = false;
+        notifyListeners();
+      }
+    }
+  }
+
   Future<void> mudarDias(int d) async {
     if (d == dias) return;
     dias = d;
+    await carregar();
+  }
+
+  Future<void> mudarMarketplace(String? m) async {
+    if (m == marketplaceSelecionado) return;
+    marketplaceSelecionado = m;
+    await carregar();
+  }
+
+  Future<void> mudarBusca(String texto) async {
+    final novaBusca = texto.trim().isEmpty ? null : texto.trim();
+    if (novaBusca == busca) return;
+    busca = novaBusca;
     await carregar();
   }
 
