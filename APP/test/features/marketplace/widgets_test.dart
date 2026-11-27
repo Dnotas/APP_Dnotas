@@ -1,15 +1,18 @@
 // APP/test/features/marketplace/widgets_test.dart
 import 'dart:async';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:dnotas_app/core/nav/app_navigation.dart';
 import 'package:dnotas_app/core/storage/key_value_store.dart';
+import 'package:dnotas_app/features/marketplace/data/cep_service.dart';
 import 'package:dnotas_app/features/marketplace/data/marketplace_repository.dart';
 import 'package:dnotas_app/features/marketplace/data/marketplace_session.dart';
 import 'package:dnotas_app/features/marketplace/data/models.dart';
 import 'package:dnotas_app/features/marketplace/data/nfe_market_api.dart';
+import 'fake_adapter.dart';
 import 'package:dnotas_app/features/marketplace/ui/compartilhar.dart';
 import 'package:dnotas_app/features/marketplace/ui/marketplace_screen.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/pedido_card.dart';
@@ -17,6 +20,8 @@ import 'package:dnotas_app/features/marketplace/ui/widgets/nota_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/troca_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/devolucao_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/sheets/confirmar_devolucao_sheet.dart';
+import 'package:dnotas_app/features/marketplace/ui/sheets/troca_sheet.dart';
+import 'package:dnotas_app/features/marketplace/state/emitidas_controller.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/estilo.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/indisponivel_view.dart';
 
@@ -96,6 +101,26 @@ class _RepoFalso extends MarketplaceRepository {
   @override
   Future<Documento> etiquetaTroca(String cnpj, int idTroca) async {
     ultimaTrocaBaixada = idTroca;
+    return documentoTroca;
+  }
+
+  Map<String, dynamic>? ultimoDestinatarioTroca;
+  Map<String, dynamic>? ultimoRemetenteReversa;
+  Map<String, num>? ultimoPacoteTroca;
+
+  @override
+  Future<Documento> gerarEtiquetaTroca(String cnpj,
+      {required Map<String, dynamic> destinatario, required Map<String, num> pacote, String? observacao}) async {
+    ultimoDestinatarioTroca = destinatario;
+    ultimoPacoteTroca = pacote;
+    return documentoTroca;
+  }
+
+  @override
+  Future<Documento> gerarEtiquetaReversaAvulsa(String cnpj,
+      {required Map<String, dynamic> remetente, required Map<String, num> pacote, String? observacao}) async {
+    ultimoRemetenteReversa = remetente;
+    ultimoPacoteTroca = pacote;
     return documentoTroca;
   }
 
@@ -473,6 +498,109 @@ void main() {
     await t.tap(find.text('Baixar Etiqueta'));
     await t.pumpAndSettle();
     expect(repo.ultimaTrocaBaixada, 2);
+  });
+
+  Future<_RepoFalso> abrirTrocaSheetDeTeste(WidgetTester t, {required bool modoReversa}) async {
+    // Formulário é o maior do Marketplace: dá uma viewport alta para que tudo
+    // (inclusive o botão "Gerar etiqueta") caiba sem precisar de scroll no teste.
+    await t.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final repo = _RepoFalso();
+    final controller = EmitidasController(repo, '12345678000199');
+    await t.pumpWidget(wrap(Builder(
+      builder: (context) => ElevatedButton(
+        onPressed: () => abrirTrocaSheet(context, controller,
+            modoReversa: modoReversa, cepService: CepService(dio: Dio()..httpClientAdapter = FakeAdapter((r) => respJson(500, {})))),
+        child: const Text('abrir'),
+      ),
+    )));
+    await t.tap(find.text('abrir'));
+    await t.pumpAndSettle();
+    return repo;
+  }
+
+  Future<void> _preencherCampo(WidgetTester t, String campo, String valor) async {
+    await t.enterText(find.byKey(ValueKey('campo_$campo')), valor);
+  }
+
+  Future<void> _preencherPacoteBasico(WidgetTester t) async {
+    await _preencherCampo(t, 'nome', 'Ana');
+    await _preencherCampo(t, 'cep', '01001000');
+    await _preencherCampo(t, 'altura', '10');
+    await _preencherCampo(t, 'largura', '10');
+    await _preencherCampo(t, 'comprimento', '10');
+  }
+
+  Future<void> _tocarGerarEtiqueta(WidgetTester t) async {
+    await t.tap(find.text('Gerar etiqueta'));
+  }
+
+  testWidgets('TrocaSheet troca normal: não exige cpfCnpj/email, gera e compartilha', (t) async {
+    compartilharParaTeste = (_) async {};
+    addTearDown(() => compartilharParaTeste = null);
+    final repo = await abrirTrocaSheetDeTeste(t, modoReversa: false);
+
+    await _preencherPacoteBasico(t);
+    await _tocarGerarEtiqueta(t);
+    await t.pumpAndSettle();
+
+    expect(repo.ultimoDestinatarioTroca?['nome'], 'Ana');
+    expect(repo.ultimoPacoteTroca, {'altura': 10, 'largura': 10, 'comprimento': 10});
+    expect(find.text('Gerar etiqueta'), findsNothing);
+  });
+
+  testWidgets('TrocaSheet reversa: exige cpfCnpj e email antes de chamar o repositório', (t) async {
+    compartilharParaTeste = (_) async {};
+    addTearDown(() => compartilharParaTeste = null);
+    final repo = await abrirTrocaSheetDeTeste(t, modoReversa: true);
+
+    await _preencherPacoteBasico(t);
+    await _tocarGerarEtiqueta(t);
+    await t.pump();
+
+    expect(repo.ultimoRemetenteReversa, isNull);
+    expect(find.textContaining('CPF/CNPJ'), findsWidgets);
+
+    await _preencherCampo(t, 'cpfCnpj', '12345678900');
+    await _preencherCampo(t, 'email', 'ana@exemplo.com');
+    await _tocarGerarEtiqueta(t);
+    await t.pumpAndSettle();
+
+    expect(repo.ultimoRemetenteReversa?['cpfCnpj'], '12345678900');
+  });
+
+  testWidgets('TrocaSheet bloqueia peso acima de 30kg e medida acima de 105cm', (t) async {
+    final repo = await abrirTrocaSheetDeTeste(t, modoReversa: false);
+    await _preencherPacoteBasico(t);
+    await _preencherCampo(t, 'peso', '35');
+
+    await _tocarGerarEtiqueta(t);
+    await t.pump();
+    expect(repo.ultimoDestinatarioTroca, isNull);
+    expect(find.textContaining('30kg'), findsOneWidget);
+
+    await _preencherCampo(t, 'peso', '');
+    await _preencherCampo(t, 'altura', '110');
+    await _tocarGerarEtiqueta(t);
+    await t.pump();
+    expect(repo.ultimoDestinatarioTroca, isNull);
+    expect(find.textContaining('105cm'), findsOneWidget);
+  });
+
+  testWidgets('TrocaSheet: CEP que não resolve não trava o formulário', (t) async {
+    compartilharParaTeste = (_) async {};
+    addTearDown(() => compartilharParaTeste = null);
+    final repo = await abrirTrocaSheetDeTeste(t, modoReversa: false);
+
+    await _preencherCampo(t, 'cep', '00000000');
+    await t.tap(find.byKey(const ValueKey('campo_nome'))); // tira o foco do CEP
+    await t.pumpAndSettle();
+
+    await _preencherPacoteBasico(t);
+    await _tocarGerarEtiqueta(t);
+    await t.pumpAndSettle();
+
+    expect(repo.ultimoDestinatarioTroca?['nome'], 'Ana');
   });
 
   testWidgets('Emitidas: seleciona, imprime em lote com o pacote padrão e avisa falha parcial', (t) async {
