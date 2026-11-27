@@ -20,6 +20,7 @@ import 'package:dnotas_app/features/marketplace/ui/widgets/nota_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/troca_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/devolucao_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/sheets/confirmar_devolucao_sheet.dart';
+import 'package:dnotas_app/features/marketplace/ui/sheets/reversa_vinculada_sheet.dart';
 import 'package:dnotas_app/features/marketplace/ui/sheets/troca_sheet.dart';
 import 'package:dnotas_app/features/marketplace/state/emitidas_controller.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/estilo.dart';
@@ -144,6 +145,27 @@ class _RepoFalso extends MarketplaceRepository {
     ultimoLote = idsNfe;
     ultimoPacoteLote = pacote;
     return documentoLote;
+  }
+
+  List<EnvioParaReversa> enviosReversaFake = [];
+  String? ultimaBuscaReversa;
+  int? ultimoIdEnvioReversaVinculada;
+  String? ultimoServicoIdReversaVinculada;
+  Object? erroReversaVinculada;
+
+  @override
+  Future<List<EnvioParaReversa>> buscarEnviosParaReversa(String cnpj, String busca) async {
+    ultimaBuscaReversa = busca;
+    return enviosReversaFake;
+  }
+
+  @override
+  Future<Documento> gerarEtiquetaReversaVinculada(String cnpj, {required int idEnvio, required String servicoId}) async {
+    ultimoIdEnvioReversaVinculada = idEnvio;
+    ultimoServicoIdReversaVinculada = servicoId;
+    final erro = erroReversaVinculada;
+    if (erro != null) throw erro;
+    return documentoTroca;
   }
 }
 
@@ -601,6 +623,84 @@ void main() {
     await t.pumpAndSettle();
 
     expect(repo.ultimoDestinatarioTroca?['nome'], 'Ana');
+  });
+
+  Future<_RepoFalso> abrirReversaVinculadaSheetDeTeste(WidgetTester t) async {
+    final repo = _RepoFalso();
+    final controller = EmitidasController(repo, '12345678000199');
+    await t.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(wrap(Builder(
+      builder: (context) => ElevatedButton(
+        onPressed: () => abrirReversaVinculadaSheet(context, controller),
+        child: const Text('abrir'),
+      ),
+    )));
+    await t.tap(find.text('abrir'));
+    await t.pumpAndSettle();
+    return repo;
+  }
+
+  testWidgets('ReversaVinculadaSheet: menos de 2 caracteres não busca', (t) async {
+    final repo = await abrirReversaVinculadaSheetDeTeste(t);
+    await t.enterText(find.byKey(const ValueKey('campo_busca_envio')), 'a');
+    await t.pump(const Duration(milliseconds: 500));
+    expect(repo.ultimaBuscaReversa, isNull);
+  });
+
+  testWidgets('ReversaVinculadaSheet: busca com debounce lista os resultados', (t) async {
+    final repo = await abrirReversaVinculadaSheetDeTeste(t);
+    repo.enviosReversaFake = [
+      EnvioParaReversa(idEnvio: 9, destinatario: 'Ana Souza', nnf: '447', codRastreio: 'BR123', servico: 'PAC'),
+    ];
+    await t.enterText(find.byKey(const ValueKey('campo_busca_envio')), 'Ana');
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pumpAndSettle();
+
+    expect(repo.ultimaBuscaReversa, 'Ana');
+    expect(find.text('Ana Souza'), findsOneWidget);
+    expect(find.textContaining('447'), findsOneWidget);
+  });
+
+  testWidgets('ReversaVinculadaSheet: escolhe envio e serviço, confirma, compartilha e fecha', (t) async {
+    compartilharParaTeste = (_) async {};
+    addTearDown(() => compartilharParaTeste = null);
+    final repo = await abrirReversaVinculadaSheetDeTeste(t);
+    repo.enviosReversaFake = [
+      EnvioParaReversa(idEnvio: 9, destinatario: 'Ana Souza', nnf: '447', codRastreio: 'BR123', servico: 'PAC'),
+    ];
+    await t.enterText(find.byKey(const ValueKey('campo_busca_envio')), 'Ana');
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Ana Souza'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Correios SEDEX'));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Confirmar coleta reversa'));
+    await t.pumpAndSettle();
+
+    expect(repo.ultimoIdEnvioReversaVinculada, 9);
+    expect(repo.ultimoServicoIdReversaVinculada, '03247');
+    expect(find.text('Confirmar coleta reversa'), findsNothing);
+  });
+
+  testWidgets('ReversaVinculadaSheet: falha ao confirmar avisa que pode já ter sido registrada', (t) async {
+    final repo = await abrirReversaVinculadaSheetDeTeste(t);
+    repo.enviosReversaFake = [EnvioParaReversa(idEnvio: 9, destinatario: 'Ana Souza')];
+    repo.erroReversaVinculada = NfeMarketException.de(NfeMarketErro.servidor);
+    await t.enterText(find.byKey(const ValueKey('campo_busca_envio')), 'Ana');
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Ana Souza'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Confirmar coleta reversa'));
+    await t.pumpAndSettle();
+
+    expect(find.textContaining('já ter sido registrada'), findsOneWidget);
+    expect(find.text('Confirmar coleta reversa'), findsOneWidget);
   });
 
   testWidgets('Emitidas: seleciona, imprime em lote com o pacote padrão e avisa falha parcial', (t) async {
