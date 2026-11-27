@@ -256,12 +256,24 @@ void main() {
     expect(d.bytes, isNotEmpty);
   });
 
-  test('aguardarEtiquetaTroca esgota as tentativas e relança o erro', () async {
+  test('aguardarEtiquetaTroca esgota as tentativas e lança etiquetaPendente (não convida a reenviar)', () async {
     final (repo, a) = montar((r) => respJson(500, {'error': 'nunca fica pronta'}));
+    await expectLater(
+      repo.aguardarEtiquetaTroca(cnpj, 7, tentativas: 2, esperar: (_) async {}),
+      throwsA(isA<NfeMarketException>().having((e) => e.tipo, 'tipo', NfeMarketErro.etiquetaPendente)),
+    );
+  });
+
+  test('aguardarEtiquetaTroca aplica um timeout curto em cada tentativa, pra não ficar presa numa rede lenta', () async {
+    final (repo, a) = montar((r) => respJson(500, {'error': 'ainda processando'}));
     await expectLater(
       repo.aguardarEtiquetaTroca(cnpj, 7, tentativas: 2, esperar: (_) async {}),
       throwsA(isA<NfeMarketException>()),
     );
+    for (final chamada in a.chamadas.where((c) => c.path.endsWith('/etiqueta'))) {
+      expect(chamada.receiveTimeout, isNotNull);
+      expect(chamada.receiveTimeout!.inSeconds, lessThanOrEqualTo(10));
+    }
   });
 
   test('gerarEtiquetaTroca: pdf direto não aciona espera', () async {

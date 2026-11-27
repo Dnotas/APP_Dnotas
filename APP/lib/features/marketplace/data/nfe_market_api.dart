@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'models.dart';
 
-enum NfeMarketErro { indisponivel, naoAutorizado, servicoIndefinido, rede, servidor, vinculoRevogado }
+enum NfeMarketErro { indisponivel, naoAutorizado, servicoIndefinido, rede, servidor, vinculoRevogado, etiquetaPendente }
 
 class NfeMarketException implements Exception {
   NfeMarketException(this.tipo, this.mensagem, {this.cotacoes = const []});
@@ -17,6 +17,8 @@ class NfeMarketException implements Exception {
     NfeMarketErro.rede: 'Sem conexão com o servidor. Tente novamente.',
     NfeMarketErro.servidor: 'Não foi possível concluir agora. Tente novamente em instantes.',
     NfeMarketErro.vinculoRevogado: 'O vínculo com essa empresa não existe mais.',
+    NfeMarketErro.etiquetaPendente: 'A etiqueta ainda está sendo processada pelos Correios. Ela vai aparecer na '
+        'lista de Emitidas como "Aguardando rótulo" — baixe por lá assim que estiver pronta.',
   };
 
   factory NfeMarketException.de(NfeMarketErro tipo, {List<Cotacao> cotacoes = const []}) =>

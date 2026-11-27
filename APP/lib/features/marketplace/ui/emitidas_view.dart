@@ -85,28 +85,75 @@ class _EmitidasViewState extends State<EmitidasView> {
     final c = context.watch<EmitidasController>();
     _observarDestaque(c);
     final manterLista = c.estado == CargaEstado.carregando && _atualizando && c.notas.isNotEmpty;
-    if (c.estado == CargaEstado.pronto || manterLista) return _lista(c);
-    return switch (c.estado) {
-      CargaEstado.carregando => const SkeletonList(),
-      CargaEstado.erro => RefreshIndicator(
-          onRefresh: c.carregar,
-          color: DnColors.textPrimary,
-          backgroundColor: DnColors.surfaceRaised,
-          child: EstadoView(
-            icone: Icons.cloud_off_outlined,
-            mensagem: c.mensagemErro ?? mensagemDe(Object()),
-            acao: 'Tentar novamente',
-            onAcao: c.carregar,
-          ),
-        ),
-      CargaEstado.vazio => RefreshIndicator(
-          onRefresh: c.carregar,
-          color: DnColors.textPrimary,
-          backgroundColor: DnColors.surfaceRaised,
-          child: const EstadoView(icone: Icons.inbox_outlined, mensagem: 'Nenhuma nota emitida no período'),
-        ),
-      _ => const SizedBox.shrink(),
-    };
+    final conteudo = (c.estado == CargaEstado.pronto || manterLista)
+        ? _lista(c)
+        : switch (c.estado) {
+            CargaEstado.carregando => const SkeletonList(),
+            CargaEstado.erro => RefreshIndicator(
+                onRefresh: c.carregar,
+                color: DnColors.textPrimary,
+                backgroundColor: DnColors.surfaceRaised,
+                child: EstadoView(
+                  icone: Icons.cloud_off_outlined,
+                  mensagem: c.mensagemErro ?? mensagemDe(Object()),
+                  acao: 'Tentar novamente',
+                  onAcao: c.carregar,
+                ),
+              ),
+            CargaEstado.vazio => RefreshIndicator(
+                onRefresh: c.carregar,
+                color: DnColors.textPrimary,
+                backgroundColor: DnColors.surfaceRaised,
+                child: const EstadoView(icone: Icons.inbox_outlined, mensagem: 'Nenhuma nota emitida no período'),
+              ),
+            _ => const SizedBox.shrink(),
+          };
+
+    // A fileira de ações (ou a BarraSelecao) fica fora do switch acima: elas
+    // precisam aparecer mesmo sem nenhuma nota no período (lista vazia) ou com
+    // erro no carregamento, já que trocas/coletas reversas não dependem de notas.
+    return PopScope(
+      canPop: !c.selecionando,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !c.imprimindoLote) c.sairSelecao();
+      },
+      child: Column(
+        children: [
+          Expanded(child: conteudo),
+          if (c.selecionando)
+            BarraSelecao(
+              quantidade: c.selecionados.length,
+              processando: c.imprimindoLote,
+              rotuloAcao: 'Imprimir selecionadas',
+              onCancelar: c.sairSelecao,
+              onAcao: () => _imprimirSelecionadas(c),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(DnSpace.lg, DnSpace.sm, DnSpace.lg, DnSpace.lg),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: estiloContorno(),
+                      onPressed: () => abrirTrocaSheet(context, c, modoReversa: false),
+                      child: const Text('🔄 Etiqueta de Troca'),
+                    ),
+                  ),
+                  const SizedBox(width: DnSpace.sm),
+                  Expanded(
+                    child: OutlinedButton(
+                      style: estiloContorno(),
+                      onPressed: () => _abrirColetaReversa(c),
+                      child: const Text('🔁 Coleta Reversa'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _imprimirSelecionadas(EmitidasController c) async {
@@ -138,7 +185,7 @@ class _EmitidasViewState extends State<EmitidasView> {
   Widget _lista(EmitidasController c) {
     final itens = c.itens;
     final totalLinhas = itens.length + (c.carregandoMais ? 1 : 0);
-    final lista = NotificationListener<ScrollNotification>(
+    return NotificationListener<ScrollNotification>(
       onNotification: (n) {
         if (n.metrics.axis == Axis.vertical && n.metrics.extentAfter < 300) c.carregarMais();
         return false;
@@ -186,49 +233,6 @@ class _EmitidasViewState extends State<EmitidasView> {
             };
           },
         ),
-      ),
-    );
-
-    return PopScope(
-      canPop: !c.selecionando,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !c.imprimindoLote) c.sairSelecao();
-      },
-      child: Column(
-        children: [
-          Expanded(child: lista),
-          if (c.selecionando)
-            BarraSelecao(
-              quantidade: c.selecionados.length,
-              processando: c.imprimindoLote,
-              rotuloAcao: 'Imprimir selecionadas',
-              onCancelar: c.sairSelecao,
-              onAcao: () => _imprimirSelecionadas(c),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.fromLTRB(DnSpace.lg, DnSpace.sm, DnSpace.lg, DnSpace.lg),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: estiloContorno(),
-                      onPressed: () => abrirTrocaSheet(context, c, modoReversa: false),
-                      child: const Text('🔄 Etiqueta de Troca'),
-                    ),
-                  ),
-                  const SizedBox(width: DnSpace.sm),
-                  Expanded(
-                    child: OutlinedButton(
-                      style: estiloContorno(),
-                      onPressed: () => _abrirColetaReversa(c),
-                      child: const Text('🔁 Coleta Reversa'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
       ),
     );
   }

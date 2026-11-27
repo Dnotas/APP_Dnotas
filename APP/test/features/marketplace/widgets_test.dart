@@ -16,6 +16,7 @@ import 'fake_adapter.dart';
 import 'package:dnotas_app/features/marketplace/ui/compartilhar.dart';
 import 'package:dnotas_app/features/marketplace/ui/marketplace_screen.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/barra_selecao.dart';
+import 'package:dnotas_app/features/marketplace/ui/widgets/estado_view.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/pedido_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/nota_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/troca_card.dart';
@@ -65,6 +66,7 @@ class _RepoFalso extends MarketplaceRepository {
 
   bool soEm90Dias = false;
   final servicosPedidos = <String?>[];
+  Object? erroEmitidas;
 
   @override
   Future<PaginaEmitidas> emitidas(String cnpj,
@@ -73,6 +75,8 @@ class _RepoFalso extends MarketplaceRepository {
     ultimoMarketplaceEmitidas = marketplace;
     ultimaBuscaEmitidas = busca;
     ultimaPaginaEmitidas = pagina;
+    final erro = erroEmitidas;
+    if (erro != null) throw erro;
     if (paginasEmitidas != null) return paginasEmitidas![pagina - 1];
     final lista = soEm90Dias && dias != 90 ? <NotaEmitida>[] : notas;
     return PaginaEmitidas(total: lista.length, notas: lista, marketplaces: const ['SHOPEE', 'SHEIN']);
@@ -101,11 +105,12 @@ class _RepoFalso extends MarketplaceRepository {
   Future<List<TrocaEnvio>> trocas(String cnpj) async => trocasFake;
 
   @override
-  Future<Documento> etiquetaTroca(String cnpj, int idTroca) async {
+  Future<Documento> etiquetaTroca(String cnpj, int idTroca, {Duration? timeout}) async {
     ultimaTrocaBaixada = idTroca;
     return documentoTroca;
   }
 
+  Object? erroGerarTroca;
   Map<String, dynamic>? ultimoDestinatarioTroca;
   Map<String, dynamic>? ultimoRemetenteReversa;
   Map<String, num>? ultimoPacoteTroca;
@@ -115,6 +120,8 @@ class _RepoFalso extends MarketplaceRepository {
       {required Map<String, dynamic> destinatario, required Map<String, num> pacote, String? observacao}) async {
     ultimoDestinatarioTroca = destinatario;
     ultimoPacoteTroca = pacote;
+    final erro = erroGerarTroca;
+    if (erro != null) throw erro;
     return documentoTroca;
   }
 
@@ -123,6 +130,8 @@ class _RepoFalso extends MarketplaceRepository {
       {required Map<String, dynamic> remetente, required Map<String, num> pacote, String? observacao}) async {
     ultimoRemetenteReversa = remetente;
     ultimoPacoteTroca = pacote;
+    final erro = erroGerarTroca;
+    if (erro != null) throw erro;
     return documentoTroca;
   }
 
@@ -626,6 +635,20 @@ void main() {
     expect(repo.ultimoDestinatarioTroca?['nome'], 'Ana');
   });
 
+  testWidgets('TrocaSheet: etiqueta pendente (espera esgotada) fecha a sheet, avisa e recarrega — não convida a reenviar', (t) async {
+    final repo = await abrirTrocaSheetDeTeste(t, modoReversa: false);
+    repo.erroGerarTroca = NfeMarketException.de(NfeMarketErro.etiquetaPendente);
+    final cargasAntes = repo.cargasEmitidas;
+
+    await _preencherPacoteBasico(t);
+    await _tocarGerarEtiqueta(t);
+    await t.pumpAndSettle();
+
+    expect(find.text('Gerar etiqueta'), findsNothing);
+    expect(find.textContaining('Aguardando rótulo'), findsOneWidget);
+    expect(repo.cargasEmitidas, greaterThan(cargasAntes));
+  });
+
   Future<_RepoFalso> abrirReversaVinculadaSheetDeTeste(WidgetTester t) async {
     final repo = _RepoFalso();
     final controller = EmitidasController(repo, '12345678000199');
@@ -701,6 +724,7 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.textContaining('já ter sido registrada'), findsOneWidget);
+    expect(find.textContaining('Tentar de novo é seguro'), findsOneWidget);
     expect(find.text('Confirmar coleta reversa'), findsOneWidget);
   });
 
@@ -719,6 +743,32 @@ void main() {
     expect(find.text('🔄 Etiqueta de Troca'), findsNothing);
     expect(find.text('🔁 Coleta Reversa'), findsNothing);
     expect(find.byType(BarraSelecao), findsOneWidget);
+  });
+
+  testWidgets('Emitidas: botões de troca/reversa continuam visíveis sem notas no período (lista vazia)', (t) async {
+    final repo = _RepoFalso();
+    await _irParaEmitidas(t, repo);
+
+    expect(find.text('Nenhuma nota emitida no período'), findsOneWidget);
+    expect(find.text('🔄 Etiqueta de Troca'), findsOneWidget);
+    expect(find.text('🔁 Coleta Reversa'), findsOneWidget);
+  });
+
+  testWidgets('Emitidas: botões de troca/reversa continuam visíveis com erro no carregamento', (t) async {
+    final repo = _RepoFalso()..erroEmitidas = NfeMarketException.de(NfeMarketErro.rede);
+    await _irParaEmitidas(t, repo);
+
+    expect(find.byType(EstadoView), findsOneWidget);
+    expect(find.text('🔄 Etiqueta de Troca'), findsOneWidget);
+    expect(find.text('🔁 Coleta Reversa'), findsOneWidget);
+  });
+
+  testWidgets('Emitidas: sem notas mas com trocas, mostra a lista de trocas (não a mensagem de vazio)', (t) async {
+    final repo = _RepoFalso()..trocasFake = [TrocaEnvio.fromJson({'ID': 9, 'NOME_CLIENTE': 'Ana', 'STATUS': 'GERADO'})];
+    await _irParaEmitidas(t, repo);
+
+    expect(find.text('Nenhuma nota emitida no período'), findsNothing);
+    expect(find.byType(TrocaCard), findsOneWidget);
   });
 
   testWidgets('Emitidas: "Etiqueta de Troca" abre a TrocaSheet sem exigir cpfCnpj/email', (t) async {

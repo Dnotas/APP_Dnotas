@@ -99,8 +99,8 @@ class _ReversaVinculadaSheetState extends State<ReversaVinculadaSheet> {
       if (!mounted) return;
       setState(() {
         _confirmando = false;
-        _erro = 'Não foi possível confirmar agora, mas a coleta reversa pode já ter sido registrada nos Correios — '
-            'confira a lista de emitidas antes de tentar de novo. (${mensagemDe(e)})';
+        _erro = 'Não foi possível confirmar agora, mas a coleta reversa pode já ter sido registrada nos Correios. '
+            'Tentar de novo é seguro — isso não duplica a coleta. (${mensagemDe(e)})';
       });
     }
   }

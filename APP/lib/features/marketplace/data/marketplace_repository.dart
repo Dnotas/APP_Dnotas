@@ -160,24 +160,32 @@ class MarketplaceRepository {
     return lista.whereType<Map>().map((e) => EnvioParaReversa.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
-  Future<Documento> etiquetaTroca(String cnpj, int idTroca) async {
-    final r = await session.chamar<List<int>>(cnpj, 'GET', '/trocas/$idTroca/etiqueta', tipo: ResponseType.bytes);
+  Future<Documento> etiquetaTroca(String cnpj, int idTroca, {Duration? timeout}) async {
+    final r = await session.chamar<List<int>>(cnpj, 'GET', '/trocas/$idTroca/etiqueta',
+        tipo: ResponseType.bytes, timeout: timeout);
     return _doc(r.data, pdf: true, nomeArquivo: 'etiqueta_troca_$idTroca.pdf', mimeType: 'application/pdf');
   }
 
+  /// Cada tentativa usa um timeout curto (bem menor que o padrão de 45s) pra
+  /// que uma rede lenta/instável não deixe o usuário esperando por minutos —
+  /// se uma tentativa travar, ela conta como falha e a próxima começa normalmente.
   Future<Documento> aguardarEtiquetaTroca(String cnpj, int idTroca,
-      {int tentativas = 10, Duration intervalo = const Duration(seconds: 6), Future<void> Function(Duration)? esperar}) async {
+      {int tentativas = 10,
+      Duration intervalo = const Duration(seconds: 6),
+      Duration timeoutPorTentativa = const Duration(seconds: 10),
+      Future<void> Function(Duration)? esperar}) async {
     final espera = esperar ?? Future.delayed;
-    NfeMarketException? ultimoErro;
     for (var i = 0; i < tentativas; i++) {
       try {
-        return await etiquetaTroca(cnpj, idTroca);
-      } on NfeMarketException catch (e) {
-        ultimoErro = e;
+        return await etiquetaTroca(cnpj, idTroca, timeout: timeoutPorTentativa);
+      } on NfeMarketException catch (_) {
         if (i < tentativas - 1) await espera(intervalo);
       }
     }
-    throw ultimoErro ?? NfeMarketException.de(NfeMarketErro.servidor);
+    // A troca já existe no servidor (foi criada pelo POST que acionou essa espera) —
+    // quem chama não deve tratar isso como "nada aconteceu, tente de novo": é um
+    // erro distinto, pra não convidar o usuário a reenviar e gerar uma troca duplicada.
+    throw NfeMarketException.de(NfeMarketErro.etiquetaPendente);
   }
 
   Future<Documento> _gerarOuAguardarTroca(String cnpj, String caminho, Map<String, dynamic> body) async {

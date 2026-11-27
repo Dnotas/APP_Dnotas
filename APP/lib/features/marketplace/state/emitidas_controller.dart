@@ -73,7 +73,7 @@ class EmitidasController extends ChangeNotifier {
       total = pg.total;
       marketplaces = pg.marketplaces;
       selecionados.clear();
-      estado = notas.isEmpty ? CargaEstado.vazio : CargaEstado.pronto;
+      estado = notas.isEmpty && trocas.isEmpty ? CargaEstado.vazio : CargaEstado.pronto;
     } on NfeMarketException catch (e) {
       if (g != _geracao) return;
       estado = e.tipo == NfeMarketErro.indisponivel ? CargaEstado.indisponivel : CargaEstado.erro;

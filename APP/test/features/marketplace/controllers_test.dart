@@ -251,6 +251,20 @@ void main() {
     expect(c.itens.last, isA<ItemNota>());
   });
 
+  test('emitidas: sem notas mas com trocas fica pronto, não vazio', () async {
+    final r = FakeRepo()..trocasFake = [troca(9)];
+    final c = EmitidasController(r, '1');
+    await c.carregar();
+    expect(c.estado, CargaEstado.pronto);
+    expect(c.itens.single, isA<ItemTroca>());
+  });
+
+  test('emitidas: sem notas e sem trocas fica vazio', () async {
+    final c = EmitidasController(FakeRepo(), '1');
+    await c.carregar();
+    expect(c.estado, CargaEstado.vazio);
+  });
+
   test('carregarMais não refaz a busca de trocas', () async {
     final r = FakeRepo()
       ..paginasEmitidas = [pge([1], total: 2), pge([2], total: 2)]

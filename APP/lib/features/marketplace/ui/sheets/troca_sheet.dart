@@ -1,19 +1,38 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../data/cep_service.dart';
+import '../../data/nfe_market_api.dart';
 import '../../state/emitidas_controller.dart';
 import '../../state/pendentes_controller.dart' show mensagemDe;
 import '../compartilhar.dart';
 import '../widgets/estilo.dart';
 import 'sheet_base.dart';
 
+/// O que avisar depois que a sheet fecha: `null` quando o usuário desistiu sem
+/// enviar nada (nenhum reload necessário); com resultado quando algo foi
+/// efetivamente criado no servidor — em ambos os casos a lista precisa recarregar
+/// pra mostrar a troca nova, e `mensagem` (quando não nula) vai num aviso.
+class _SaidaTroca {
+  const _SaidaTroca.sucesso() : mensagem = null;
+  const _SaidaTroca.pendente(String this.mensagem);
+  final String? mensagem;
+}
+
 /// Abre o formulário de etiqueta de troca (modoReversa: false) ou de coleta
 /// reversa avulsa (modoReversa: true) — mesmo formulário dos dois lados,
-/// só muda quais campos são obrigatórios e qual endpoint é chamado.
+/// só muda quais campos são obrigatórios e qual endpoint é chamado. Se algo foi
+/// gerado (mesmo que a etiqueta ainda esteja pendente nos Correios), recarrega a
+/// lista de emitidas pra ela aparecer.
 Future<void> abrirTrocaSheet(BuildContext context, EmitidasController controller,
-        {required bool modoReversa, CepService? cepService}) =>
-    abrirSheet<void>(
-        context, (_) => TrocaSheet(controller: controller, modoReversa: modoReversa, cepService: cepService));
+    {required bool modoReversa, CepService? cepService}) async {
+  final saida = await abrirSheet<_SaidaTroca>(
+      context, (_) => TrocaSheet(controller: controller, modoReversa: modoReversa, cepService: cepService));
+  if (saida == null) return;
+  await controller.carregar();
+  if (saida.mensagem != null && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saida.mensagem!)));
+  }
+}
 
 class TrocaSheet extends StatefulWidget {
   const TrocaSheet({super.key, required this.controller, required this.modoReversa, this.cepService});
@@ -136,11 +155,22 @@ class _TrocaSheetState extends State<TrocaSheet> {
           : await widget.controller.repo
               .gerarEtiquetaTroca(widget.controller.cnpj, destinatario: pessoa, pacote: pacote, observacao: observacao);
       if (mounted) await compartilharDocumento(doc, origem: origemDe(context));
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) Navigator.of(context).pop(const _SaidaTroca.sucesso());
+    } on NfeMarketException catch (e) {
+      if (!mounted) return;
+      if (e.tipo == NfeMarketErro.etiquetaPendente) {
+        // A troca já foi criada no servidor — fecha a sheet em vez de deixar o
+        // usuário reenviar o formulário e gerar uma troca duplicada.
+        Navigator.of(context).pop(_SaidaTroca.pendente(e.mensagem));
+      } else {
+        _avisar(mensagemDe(e));
+        setState(() => _processando = false);
+      }
     } catch (e) {
-      if (mounted) _avisar(mensagemDe(e));
-    } finally {
-      if (mounted) setState(() => _processando = false);
+      if (mounted) {
+        _avisar(mensagemDe(e));
+        setState(() => _processando = false);
+      }
     }
   }
 
