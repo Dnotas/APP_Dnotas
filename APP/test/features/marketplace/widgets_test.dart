@@ -15,6 +15,7 @@ import 'package:dnotas_app/features/marketplace/data/nfe_market_api.dart';
 import 'fake_adapter.dart';
 import 'package:dnotas_app/features/marketplace/ui/compartilhar.dart';
 import 'package:dnotas_app/features/marketplace/ui/marketplace_screen.dart';
+import 'package:dnotas_app/features/marketplace/ui/widgets/barra_selecao.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/pedido_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/nota_card.dart';
 import 'package:dnotas_app/features/marketplace/ui/widgets/troca_card.dart';
@@ -701,6 +702,66 @@ void main() {
 
     expect(find.textContaining('já ter sido registrada'), findsOneWidget);
     expect(find.text('Confirmar coleta reversa'), findsOneWidget);
+  });
+
+  testWidgets('Emitidas: botões de troca/reversa somem quando entra em modo de seleção', (t) async {
+    final n1 = NotaEmitida.fromJson({'ID': 1, 'NNF': '1', 'MARKETPLACE': 'SHOPEE', 'DESTINATARIO': 'Um', 'VNF': 1, 'etiquetaStatus': 'nao_iniciada'});
+    final repo = _RepoFalso()..notas = [n1];
+    await _irParaEmitidas(t, repo);
+
+    expect(find.text('🔄 Etiqueta de Troca'), findsOneWidget);
+    expect(find.text('🔁 Coleta Reversa'), findsOneWidget);
+    expect(find.byType(BarraSelecao), findsNothing);
+
+    await t.longPress(find.text('Um'));
+    await t.pump();
+
+    expect(find.text('🔄 Etiqueta de Troca'), findsNothing);
+    expect(find.text('🔁 Coleta Reversa'), findsNothing);
+    expect(find.byType(BarraSelecao), findsOneWidget);
+  });
+
+  testWidgets('Emitidas: "Etiqueta de Troca" abre a TrocaSheet sem exigir cpfCnpj/email', (t) async {
+    await t.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final repo = _RepoFalso()..notas = [nota('pronta')];
+    await _irParaEmitidas(t, repo);
+
+    await t.tap(find.text('🔄 Etiqueta de Troca'));
+    await t.pumpAndSettle();
+
+    expect(find.text('Etiqueta de troca'), findsOneWidget);
+    expect(find.byKey(const ValueKey('campo_cpfCnpj')), findsOneWidget);
+  });
+
+  testWidgets('Emitidas: "Coleta Reversa" oferece avulsa ou vinculada a um envio', (t) async {
+    await t.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final repo = _RepoFalso()..notas = [nota('pronta')];
+    await _irParaEmitidas(t, repo);
+
+    await t.tap(find.text('🔁 Coleta Reversa'));
+    await t.pumpAndSettle();
+    expect(find.text('Reversa avulsa'), findsOneWidget);
+    expect(find.text('Vincular a um envio já enviado'), findsOneWidget);
+
+    await t.tap(find.text('Reversa avulsa'));
+    await t.pumpAndSettle();
+    expect(find.text('Coleta reversa avulsa'), findsOneWidget);
+  });
+
+  testWidgets('Emitidas: "Coleta Reversa" → vincular a um envio abre a busca', (t) async {
+    await t.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final repo = _RepoFalso()..notas = [nota('pronta')];
+    await _irParaEmitidas(t, repo);
+
+    await t.tap(find.text('🔁 Coleta Reversa'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Vincular a um envio já enviado'));
+    await t.pumpAndSettle();
+
+    expect(find.text('Coleta reversa de um envio'), findsOneWidget);
   });
 
   testWidgets('Emitidas: seleciona, imprime em lote com o pacote padrão e avisa falha parcial', (t) async {

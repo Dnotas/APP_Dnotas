@@ -8,7 +8,10 @@ import '../state/emitidas_controller.dart';
 import '../state/pendentes_controller.dart' show CargaEstado, mensagemDe;
 import 'compartilhar.dart';
 import 'sheets/downloads_sheet.dart';
+import 'sheets/escolher_modelo_reversa_sheet.dart';
 import 'sheets/pacote_sheet.dart';
+import 'sheets/reversa_vinculada_sheet.dart';
+import 'sheets/troca_sheet.dart';
 import 'widgets/barra_selecao.dart';
 import 'widgets/estado_view.dart';
 import 'widgets/estilo.dart';
@@ -110,6 +113,17 @@ class _EmitidasViewState extends State<EmitidasView> {
     await abrirPacoteSheet(context, c);
   }
 
+  Future<void> _abrirColetaReversa(EmitidasController c) async {
+    final ctx = context;
+    final avulsa = await escolherModeloReversa(ctx);
+    if (avulsa == null || !mounted) return;
+    if (avulsa) {
+      await abrirTrocaSheet(ctx, c, modoReversa: true);
+    } else {
+      await abrirReversaVinculadaSheet(ctx, c);
+    }
+  }
+
   Future<void> _baixarTroca(EmitidasController c, TrocaEnvio troca) async {
     final ctx = context;
     try {
@@ -190,6 +204,29 @@ class _EmitidasViewState extends State<EmitidasView> {
               rotuloAcao: 'Imprimir selecionadas',
               onCancelar: c.sairSelecao,
               onAcao: () => _imprimirSelecionadas(c),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(DnSpace.lg, DnSpace.sm, DnSpace.lg, DnSpace.lg),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: estiloContorno(),
+                      onPressed: () => abrirTrocaSheet(context, c, modoReversa: false),
+                      child: const Text('🔄 Etiqueta de Troca'),
+                    ),
+                  ),
+                  const SizedBox(width: DnSpace.sm),
+                  Expanded(
+                    child: OutlinedButton(
+                      style: estiloContorno(),
+                      onPressed: () => _abrirColetaReversa(c),
+                      child: const Text('🔁 Coleta Reversa'),
+                    ),
+                  ),
+                ],
+              ),
             ),
         ],
       ),
