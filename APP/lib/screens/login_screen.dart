@@ -119,11 +119,13 @@ class _LoginScreenState extends State<LoginScreen> with UpdateCheckerMixin {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 96,
-                    height: 48,
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(DnRadius.button)),
-                    child: Image.asset('assets/images/logo_dnotas.png', fit: BoxFit.contain),
+                  Center(
+                    child: Container(
+                      width: 96,
+                      height: 48,
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(DnRadius.button)),
+                      child: Image.asset('assets/images/logo_dnotas.png', fit: BoxFit.contain),
+                    ),
                   ),
                   const SizedBox(height: DnSpace.xxl),
                   const Text(
