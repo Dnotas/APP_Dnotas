@@ -303,6 +303,37 @@ void main() {
     expect(a.chamadas.last.path, endsWith('/trocas/etiqueta-reversa-vinculada'));
     expect(a.chamadas.last.data, {'idEnvio': 5, 'servico_id': '03301'});
   });
+
+  test('loginComEmpresa: sucesso devolve token e dados da empresa', () async {
+    final a = FakeAdapter((r) => respJson(200, {
+          'token': 'tok123',
+          'empresa': {'cnpj': cnpj, 'razaoSocial': 'Ana Comercio LTDA', 'fantasia': 'Loja da Ana', 'email': 'ana@ex.com'},
+        }));
+    final api = NfeMarketApi(dio: Dio()..httpClientAdapter = a);
+    final r = await api.loginComEmpresa(cnpj, senha: '383446');
+    expect(r.token, 'tok123');
+    expect(r.empresa.razaoSocial, 'Ana Comercio LTDA');
+    expect(r.empresa.fantasia, 'Loja da Ana');
+    expect(a.chamadas.last.data, {'cnpj': cnpj, 'senha': '383446'});
+  });
+
+  test('loginComEmpresa: senha errada gera mensagem especifica, nao a generica', () async {
+    final a = FakeAdapter((r) => respJson(401, {'error': 'CNPJ ou senha incorretos.'}));
+    final api = NfeMarketApi(dio: Dio()..httpClientAdapter = a);
+    await expectLater(
+      api.loginComEmpresa(cnpj, senha: '000000'),
+      throwsA(predicate((e) => e.toString().contains('CNPJ ou senha incorretos'))),
+    );
+  });
+
+  test('loginComEmpresa: empresa nao encontrada gera mensagem diferente da de senha errada', () async {
+    final a = FakeAdapter((r) => respJson(401, {'error': 'Empresa não encontrada.'}));
+    final api = NfeMarketApi(dio: Dio()..httpClientAdapter = a);
+    await expectLater(
+      api.loginComEmpresa(cnpj, senha: '383446'),
+      throwsA(predicate((e) => e.toString().contains('não encontrada') && !e.toString().contains('senha incorretos'))),
+    );
+  });
 }
 
 class _StoreQueFalha extends MemoryKeyValueStore {

@@ -28,6 +28,23 @@ class NfeMarketException implements Exception {
   String toString() => mensagem;
 }
 
+/// Dados da empresa devolvidos por `/auth/login` — usado pela tela de login
+/// do app (diferente do `login()` interno de `MarketplaceSession`, que só
+/// precisa do token).
+class EmpresaLogin {
+  const EmpresaLogin({required this.cnpj, required this.razaoSocial, this.fantasia, this.email});
+  final String cnpj;
+  final String razaoSocial;
+  final String? fantasia;
+  final String? email;
+}
+
+class LoginResultado {
+  const LoginResultado(this.token, this.empresa);
+  final String token;
+  final EmpresaLogin empresa;
+}
+
 class NfeMarketApi {
   NfeMarketApi({Dio? dio, this.baseUrl = 'https://market.dnotas.com.br/portal'})
       : _dio = dio ?? Dio() {
@@ -51,6 +68,30 @@ class NfeMarketApi {
     }
     if (r.statusCode == 401 || r.statusCode == 400) throw NfeMarketException.de(NfeMarketErro.indisponivel);
     throw NfeMarketException.de(NfeMarketErro.servidor);
+  }
+
+  /// Login da tela de entrada do app — manda exatamente a senha digitada
+  /// (nunca deriva do CNPJ como `login()` acima faz), e devolve os dados da
+  /// empresa junto, pra exibir o nome de quem acabou de entrar.
+  Future<LoginResultado> loginComEmpresa(String cnpj, {required String senha}) async {
+    final r = await _enviar<dynamic>('POST', '/auth/login', body: {'cnpj': cnpj, 'senha': senha});
+    final corpo = r.data is Map ? r.data as Map : const {};
+    if (r.statusCode == 200 && corpo['token'] is String) {
+      final e = corpo['empresa'] is Map ? corpo['empresa'] as Map : const {};
+      return LoginResultado(
+        corpo['token'] as String,
+        EmpresaLogin(
+          cnpj: '${e['cnpj'] ?? cnpj}',
+          razaoSocial: '${e['razaoSocial'] ?? ''}',
+          fantasia: e['fantasia'] as String?,
+          email: e['email'] as String?,
+        ),
+      );
+    }
+    final erro = corpo['error'] as String?;
+    if (erro == 'CNPJ ou senha incorretos.') throw Exception('CNPJ ou senha incorretos.');
+    if (_semCadastro.contains(erro)) throw Exception('Empresa não encontrada no sistema.');
+    throw Exception('Não foi possível entrar agora. Tente novamente.');
   }
 
   Future<Response<T>> requisitar<T>(
