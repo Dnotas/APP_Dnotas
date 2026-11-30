@@ -43,7 +43,7 @@ class _LoginScreenState extends State<LoginScreen> with UpdateCheckerMixin {
 
   Future<void> _handleLogin() async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    if (authProvider.isLoading) return;
+    if (authProvider.entrando) return;
     if (!_formKey.currentState!.validate()) return;
 
     final cnpj = _cnpjController.text.replaceAll(RegExp(r'[^0-9]'), '');
@@ -53,17 +53,16 @@ class _LoginScreenState extends State<LoginScreen> with UpdateCheckerMixin {
       senha: _passwordController.text,
     );
 
-    if (mounted) {
-      if (success) {
-        Navigator.pushReplacementNamed(context, '/home');
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(authProvider.errorMessage ?? 'Erro ao fazer login'),
-            backgroundColor: DnColors.danger,
-          ),
-        );
-      }
+    // Sucesso: a raiz (main.dart) observa `isAuthenticated` e troca pra
+    // HomeScreen sozinha — mesmo padrão que o logout já usa pro caminho
+    // inverso. Nenhuma navegação explícita aqui.
+    if (!success && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(authProvider.errorMessage ?? 'Erro ao fazer login'),
+          backgroundColor: DnColors.danger,
+        ),
+      );
     }
   }
 
@@ -185,9 +184,9 @@ class _LoginScreenState extends State<LoginScreen> with UpdateCheckerMixin {
                   const SizedBox(height: DnSpace.xl),
                   Consumer<AuthProvider>(
                     builder: (context, authProvider, child) => ElevatedButton(
-                      onPressed: authProvider.isLoading ? null : _handleLogin,
+                      onPressed: authProvider.entrando ? null : _handleLogin,
                       style: estiloPrimario(altura: 48),
-                      child: authProvider.isLoading
+                      child: authProvider.entrando
                           ? const SpinnerPequeno(cor: DnColors.onAction)
                           : const Text('Entrar'),
                     ),

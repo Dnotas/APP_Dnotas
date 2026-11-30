@@ -15,7 +15,7 @@ void main() {
     expect(ok, isTrue);
     expect(auth.currentCnpj, '38344607000161');
     expect(auth.currentCompanyName, 'Loja da Ana');
-    expect(auth.isLoading, isFalse);
+    expect(auth.entrando, isFalse);
   });
 
   test('signInComNfeMarket: sem fantasia usa razaoSocial', () async {
@@ -34,7 +34,7 @@ void main() {
     final ok = await auth.signInComNfeMarket(cnpj: '38344607000161', senha: '000000');
     expect(ok, isFalse);
     expect(auth.errorMessage, contains('CNPJ ou senha incorretos'));
-    expect(auth.isLoading, isFalse);
+    expect(auth.entrando, isFalse);
     expect(auth.isAuthenticated, isFalse);
   });
 }

@@ -13,12 +13,18 @@ import '../features/marketplace/data/nfe_market_api.dart';
 class AuthProvider with ChangeNotifier implements AuthDestino {
   UserModel? _currentUser;
   bool _isLoading = true;
+  bool _entrando = false;
   String? _errorMessage;
   String? _authToken;
   Map<String, dynamic>? _selectedFilial;
 
   UserModel? get currentUser => _currentUser;
   bool get isLoading => _isLoading;
+  // Flag própria do login direto via NFE_MARKET: a raiz do app (main.dart)
+  // observa `isLoading` para trocar entre splash/Login/Home, então
+  // signInComNfeMarket NÃO pode usar `isLoading` sem derrubar a própria
+  // LoginScreen a meio do login (ver Final Review do plano login-nfe-market).
+  bool get entrando => _entrando;
   bool get isAuthenticated => _currentUser != null;
   String? get errorMessage => _errorMessage;
   String? get token => _authToken ?? Supabase.instance.client.auth.currentSession?.accessToken;
@@ -124,7 +130,7 @@ class AuthProvider with ChangeNotifier implements AuthDestino {
   /// financeiro continuam com o login deles de hoje, intocado.
   Future<bool> signInComNfeMarket({required String cnpj, required String senha}) async {
     try {
-      _isLoading = true;
+      _entrando = true;
       _errorMessage = null;
       notifyListeners();
       final resultado = await _nfeMarketApi.loginComEmpresa(cnpj, senha: senha);
@@ -139,12 +145,12 @@ class AuthProvider with ChangeNotifier implements AuthDestino {
         filialId: '',
         createdAt: DateTime.now(),
       );
-      _isLoading = false;
+      _entrando = false;
       notifyListeners();
       return true;
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
-      _isLoading = false;
+      _entrando = false;
       notifyListeners();
       return false;
     }
