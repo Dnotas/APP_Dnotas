@@ -8,6 +8,7 @@ import '../services/webhook_service.dart';
 import '../config/webhook_config.dart';
 import '../models/user_model.dart';
 import '../features/marketplace/marketplace_dispositivo.dart';
+import '../features/marketplace/data/nfe_market_api.dart';
 
 class AuthProvider with ChangeNotifier implements AuthDestino {
   UserModel? _currentUser;
@@ -40,9 +41,10 @@ class AuthProvider with ChangeNotifier implements AuthDestino {
     return _currentUser?.nomeEmpresa;
   }
 
-  AuthProvider() {
+  AuthProvider({NfeMarketApi? nfeMarketApi}) : _nfeMarketApi = nfeMarketApi ?? NfeMarketApi() {
     _initialize();
   }
+  final NfeMarketApi _nfeMarketApi;
 
   Future<void> _initialize() async {
     try {
@@ -111,6 +113,37 @@ class AuthProvider with ChangeNotifier implements AuthDestino {
       }
     } catch (e) {
       _errorMessage = _getErrorMessage(e);
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Login direto do app, igual ao portal web do NFE_MARKET: CNPJ + senha
+  /// (6 primeiros dígitos do CNPJ). Não toca em Supabase/APIS_APP — chat e
+  /// financeiro continuam com o login deles de hoje, intocado.
+  Future<bool> signInComNfeMarket({required String cnpj, required String senha}) async {
+    try {
+      _isLoading = true;
+      _errorMessage = null;
+      notifyListeners();
+      final resultado = await _nfeMarketApi.loginComEmpresa(cnpj, senha: senha);
+      final nome = (resultado.empresa.fantasia?.isNotEmpty ?? false)
+          ? resultado.empresa.fantasia!
+          : resultado.empresa.razaoSocial;
+      _currentUser = UserModel(
+        id: resultado.empresa.cnpj,
+        cnpj: resultado.empresa.cnpj,
+        nomeEmpresa: nome,
+        email: resultado.empresa.email,
+        filialId: '',
+        createdAt: DateTime.now(),
+      );
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
       _isLoading = false;
       notifyListeners();
       return false;
