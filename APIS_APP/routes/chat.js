@@ -3,6 +3,7 @@ const { createClient } = require('@supabase/supabase-js');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { chatUploadFileFilter } = require('../services/chatFileFilter');
 const router = express.Router();
 
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -24,23 +25,12 @@ const storage = multer.diskStorage({
   }
 });
 
-const upload = multer({ 
+const upload = multer({
   storage: storage,
   limits: {
     fileSize: 10 * 1024 * 1024 // 10MB
   },
-  fileFilter: function (req, file, cb) {
-    // Permitir apenas certos tipos de arquivo
-    const allowedTypes = /jpeg|jpg|png|gif|pdf|doc|docx|xls|xlsx|txt/;
-    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = allowedTypes.test(file.mimetype);
-    
-    if (mimetype && extname) {
-      return cb(null, true);
-    } else {
-      cb(new Error('Tipo de arquivo não permitido'));
-    }
-  }
+  fileFilter: chatUploadFileFilter
 });
 
 // ====================================
