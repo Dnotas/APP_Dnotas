@@ -24,10 +24,39 @@ function appComChatRouter(supabaseMock) {
   return app;
 }
 
+// As rotas de upload usam multer.diskStorage de verdade (não mockado), escrevendo
+// em 'uploads/chat' — o MESMO diretório relativo usado em produção por chat.js
+// (linha ~16) e servido estaticamente em src/server.js. Esse diretório pode já
+// conter anexos reais de clientes (numa máquina de dev, por exemplo), então a
+// limpeza NUNCA pode apagar o diretório inteiro — apenas os arquivos que este
+// teste específico criou. Por isso: tira uma "foto" do que já existe antes de
+// cada teste e, depois, apaga só o que apareceu de novo (diferença de conjuntos).
+// O caminho é resolvido a partir de process.cwd() (igual ao caminho relativo
+// 'uploads/chat' em chat.js), não de __dirname, para não divergir caso o Jest
+// seja executado a partir de outro diretório de trabalho.
+const UPLOAD_DIR = path.join(process.cwd(), 'uploads', 'chat');
+
+function listarArquivosExistentes() {
+  try {
+    return new Set(fs.readdirSync(UPLOAD_DIR));
+  } catch (err) {
+    return new Set();
+  }
+}
+
+let arquivosAntesDoTeste;
+
+beforeEach(() => {
+  arquivosAntesDoTeste = listarArquivosExistentes();
+});
+
 afterEach(() => {
-  // As rotas de upload usam multer.diskStorage de verdade (não mockado);
-  // remove os arquivos gravados em disco durante os testes.
-  fs.rmSync(path.join(__dirname, '..', 'uploads', 'chat'), { recursive: true, force: true });
+  const arquivosDepoisDoTeste = listarArquivosExistentes();
+  for (const arquivo of arquivosDepoisDoTeste) {
+    if (!arquivosAntesDoTeste.has(arquivo)) {
+      fs.rmSync(path.join(UPLOAD_DIR, arquivo), { recursive: true, force: true });
+    }
+  }
 });
 
 test('envia audio m4a com sucesso', async () => {
