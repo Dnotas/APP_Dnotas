@@ -6,6 +6,15 @@ function headersComToken(token?: string, extra?: Record<string, string>) {
   return headers;
 }
 
+// Um Blob gravado pelo useAudioRecorder não tem nome (o FormData manda
+// "blob" sem extensão), e o filtro de upload do backend rejeita arquivo sem
+// extensão reconhecida — por isso o nome fixo .webm pra áudio gravado no
+// navegador (ver chatFileFilter.js).
+function nomeDoAnexo(arquivo: File | Blob): string {
+  if (arquivo instanceof File) return arquivo.name;
+  return 'audio.webm';
+}
+
 export async function buscarConversasAtendimento(filialId: string, params?: Record<string, string>) {
   const query = params ? `?${new URLSearchParams(params).toString()}` : '';
   const response = await fetch(`${baseUrl()}/api/chat/conversations/attendance/${filialId}${query}`, {
@@ -45,7 +54,7 @@ export async function enviarMensagemFuncionario({
   formData.append('conteudo', conteudo);
   formData.append('tipo_conteudo', tipoConteudo);
   if (respondeMensagemId) formData.append('responde_mensagem_id', respondeMensagemId);
-  if (arquivo) formData.append('arquivo', arquivo);
+  if (arquivo) formData.append('arquivo', arquivo, nomeDoAnexo(arquivo));
 
   const response = await fetch(`${baseUrl()}/api/chat/messages/send-staff`, {
     method: 'POST',

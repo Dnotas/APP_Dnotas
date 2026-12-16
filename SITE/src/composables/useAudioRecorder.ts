@@ -12,12 +12,18 @@ export function useAudioRecorder(options: Options = {}) {
   const gravando = ref(false);
 
   let gravador: MediaRecorder | null = null;
+  let stream: MediaStream | null = null;
   let chunks: Blob[] = [];
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
   async function criarGravadorReal(): Promise<MediaRecorder> {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     return new MediaRecorder(stream);
+  }
+
+  function pararTracksDoMicrofone() {
+    stream?.getTracks().forEach((track) => track.stop());
+    stream = null;
   }
 
   async function iniciar(): Promise<void> {
@@ -34,17 +40,30 @@ export function useAudioRecorder(options: Options = {}) {
     }, duracaoMaximaMs);
   }
 
-  async function parar(): Promise<Blob | null> {
-    if (!gravando.value || !gravador) return null;
+  function parar(): Promise<Blob | null> {
+    return new Promise((resolve) => {
+      if (!gravando.value || !gravador) {
+        resolve(null);
+        return;
+      }
 
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-      timeoutId = null;
-    }
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
 
-    gravador.stop();
-    gravando.value = false;
-    return chunks.length > 0 ? new Blob(chunks, { type: 'audio/webm' }) : null;
+      const gravadorAtual = gravador;
+      gravando.value = false;
+
+      // dataavailable (com todo o áudio gravado) dispara antes do evento
+      // stop, mas os dois são assíncronos — só dá pra confiar em `chunks`
+      // depois que onstop dispara, nunca logo após chamar stop().
+      gravadorAtual.onstop = () => {
+        pararTracksDoMicrofone();
+        resolve(chunks.length > 0 ? new Blob(chunks, { type: gravadorAtual.mimeType || 'audio/webm' }) : null);
+      };
+      gravadorAtual.stop();
+    });
   }
 
   return { gravando, iniciar, parar };

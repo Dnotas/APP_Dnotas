@@ -15,7 +15,15 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  enviar: [payload: { conteudo: string; arquivo?: File | Blob; tipoConteudo: string; respondeMensagemId?: string }];
+  enviar: [
+    payload: {
+      conteudo: string;
+      arquivo?: File | Blob;
+      tipoConteudo: string;
+      respondeMensagemId?: string;
+      aoConcluir: (sucesso: boolean) => void;
+    },
+  ];
   cancelarResposta: [];
 }>();
 
@@ -44,22 +52,56 @@ function removerArquivo() {
 function enviarTexto() {
   if (!podeEnviarTexto.value || props.enviando) return;
   const conteudo = texto.value.trim() || arquivoSelecionado.value!.name;
+  const textoEnviado = texto.value;
+  const arquivoEnviado = arquivoSelecionado.value;
   emit('enviar', {
     conteudo,
-    arquivo: arquivoSelecionado.value ?? undefined,
-    tipoConteudo: arquivoSelecionado.value ? 'arquivo' : 'texto',
+    arquivo: arquivoEnviado ?? undefined,
+    tipoConteudo: arquivoEnviado ? 'arquivo' : 'texto',
     respondeMensagemId: props.mensagemRespondida?.id,
+    // Só limpa o campo quando o pai confirmar que o envio deu certo — se
+    // limpar na hora (otimista) e a request falhar, o usuário perde o que
+    // escreveu sem nem saber. Compara com o que foi enviado porque o
+    // usuário pode ter digitado algo novo enquanto a request ainda corria.
+    aoConcluir: (sucesso: boolean) => {
+      if (!sucesso) return;
+      if (texto.value === textoEnviado) texto.value = '';
+      if (arquivoSelecionado.value === arquivoEnviado) removerArquivo();
+    },
   });
-  texto.value = '';
-  removerArquivo();
 }
 
+// Entre o mousedown/touchstart e a gravação realmente começar, há um await
+// (permissão do microfone). Se o usuário soltar antes disso resolver, o
+// handler de soltar não pode simplesmente desistir — tem que lembrar de
+// parar assim que a gravação de fato começar. `iniciandoGravacao` evita
+// reentrância (outro mousedown enquanto já está esperando a permissão).
+let iniciandoGravacao = false;
+let pararAoIniciar = false;
+
 async function iniciarGravacaoDeAudio() {
-  if (gravando.value) return;
-  await iniciarGravacao();
+  if (gravando.value || iniciandoGravacao) return;
+  iniciandoGravacao = true;
+  pararAoIniciar = false;
+  try {
+    await iniciarGravacao();
+  } catch (erro) {
+    console.error('Erro ao iniciar gravação de áudio:', erro);
+    iniciandoGravacao = false;
+    return;
+  }
+  iniciandoGravacao = false;
+  if (pararAoIniciar) {
+    pararAoIniciar = false;
+    await pararGravacaoDeAudio();
+  }
 }
 
 async function pararGravacaoDeAudio() {
+  if (iniciandoGravacao) {
+    pararAoIniciar = true;
+    return;
+  }
   if (!gravando.value) return;
   const blob = await pararGravacao();
   if (blob) {
@@ -68,6 +110,7 @@ async function pararGravacaoDeAudio() {
       arquivo: blob,
       tipoConteudo: 'audio',
       respondeMensagemId: props.mensagemRespondida?.id,
+      aoConcluir: () => {},
     });
   }
 }

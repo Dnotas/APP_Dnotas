@@ -23,6 +23,24 @@ describe('enviarMensagemFuncionario', () => {
     expect(body.get('conteudo')).toBe('oi');
     expect(body.get('tipo_conteudo')).toBe('texto');
   });
+
+  it('manda um Blob de áudio (sem nome, como o gravador produz) com um nome de arquivo com extensão', async () => {
+    const blob = new Blob(['audio'], { type: 'audio/webm' });
+    await enviarMensagemFuncionario({ conversaId: 'c1', funcionarioId: 'f1', funcionarioNome: 'Ana', conteudo: '🎤 Áudio', tipoConteudo: 'audio', arquivo: blob });
+    const chamada = (global.fetch as any).mock.calls[0];
+    const body = chamada[1].body as FormData;
+    const anexo = body.get('arquivo') as File;
+    expect(anexo.name).toMatch(/\.\w+$/);
+  });
+
+  it('mantém o nome original quando o anexo já é um File', async () => {
+    const arquivo = new File(['conteudo'], 'relatorio.pdf', { type: 'application/pdf' });
+    await enviarMensagemFuncionario({ conversaId: 'c1', funcionarioId: 'f1', funcionarioNome: 'Ana', conteudo: 'segue', arquivo });
+    const chamada = (global.fetch as any).mock.calls[0];
+    const body = chamada[1].body as FormData;
+    const anexo = body.get('arquivo') as File;
+    expect(anexo.name).toBe('relatorio.pdf');
+  });
 });
 
 describe('buscarConversasAtendimento', () => {

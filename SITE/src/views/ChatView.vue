@@ -187,6 +187,7 @@
           <!-- Composer -->
           <ChatComposer
             v-if="conversaSelecionada.status !== 'finalizado'"
+            :key="conversaSelecionada.id"
             ref="composerRef"
             :mensagem-respondida="mensagemRespondida"
             :enviando="enviandoMensagem"
@@ -358,6 +359,20 @@ function adicionarMensagem(mensagem: Mensagem) {
   mensagens.value.push(mensagem)
 }
 
+// A coluna real em chat_conversations é mensagens_nao_lidas_atendente — a
+// RPC usada pelo REST (buscar_conversas_atendimento) apelida pra
+// mensagens_nao_lidas, mas o Realtime entrega a linha crua da tabela, com o
+// nome de coluna original. Sem esse mapeamento o badge de não lidas e a
+// notificação de nova mensagem nunca disparavam via Realtime (achado da
+// revisão final).
+function normalizarConversaRealtime(linha: Partial<Conversa> & { id: string }): Partial<Conversa> & { id: string } {
+  const normalizada: any = { ...linha }
+  if (normalizada.mensagens_nao_lidas === undefined && normalizada.mensagens_nao_lidas_atendente !== undefined) {
+    normalizada.mensagens_nao_lidas = normalizada.mensagens_nao_lidas_atendente
+  }
+  return normalizada
+}
+
 function aoReceberConversa(linha: Partial<Conversa> & { id: string }) {
   const index = conversas.value.findIndex(c => c.id === linha.id)
   if (index >= 0) {
@@ -386,26 +401,48 @@ const carregarConversas = async () => {
 }
 
 const selecionarConversa = async (conversa: Conversa) => {
+  // Fecha o canal da conversa anterior e assina o da nova ANTES de qualquer
+  // await — numa troca rápida entre conversas, se isso ficasse depois de um
+  // await, a resposta mais lenta de uma conversa já abandonada podia chegar
+  // por último e deixar o canal (e a tela) grudados na conversa errada
+  // (achado da revisão final).
+  if (canalMensagens) encerrar(canalMensagens)
   conversaSelecionada.value = conversa
   mensagemRespondida.value = null
+  mensagens.value = []
+
+  canalMensagens = ouvirMensagens(conversa.id, (linha: Mensagem) => {
+    if (conversaSelecionada.value?.id !== conversa.id) return
+    adicionarMensagem(linha)
+  })
+
   await carregarMensagens(conversa.id)
 
   if ((conversa.mensagens_nao_lidas || 0) > 0) {
-    await chatApi.marcarComoLida(conversa.id, authStore.token || undefined)
-    conversa.mensagens_nao_lidas = 0
+    try {
+      await chatApi.marcarComoLida(conversa.id, authStore.token || undefined)
+    } catch (error) {
+      console.error('Erro ao marcar como lida:', error)
+    }
+    if (conversaSelecionada.value?.id === conversa.id) {
+      conversa.mensagens_nao_lidas = 0
+    }
   }
-
-  if (canalMensagens) encerrar(canalMensagens)
-  canalMensagens = ouvirMensagens(conversa.id, (linha: Mensagem) => {
-    adicionarMensagem(linha)
-  })
 }
 
 const carregarMensagens = async (conversaId: string) => {
   carregandoMensagens.value = true
   try {
     const data = await chatApi.buscarMensagens(conversaId)
-    mensagens.value = data.data || []
+    // Resposta tardia de uma conversa que o usuário já trocou — descarta.
+    if (conversaSelecionada.value?.id !== conversaId) return
+    // Funde por id em vez de substituir a lista inteira: uma mensagem que
+    // já chegou via Realtime enquanto essa busca estava no ar não pode ser
+    // apagada por essa resposta (achado da revisão final).
+    const recebidas: Mensagem[] = data.data || []
+    for (const recebida of recebidas) {
+      adicionarMensagem(recebida)
+    }
     await scrollToBottom()
   } catch (error) {
     console.error('Erro ao carregar mensagens:', error)
@@ -414,13 +451,18 @@ const carregarMensagens = async (conversaId: string) => {
   }
 }
 
-const aoEnviarComposer = async (payload: { conteudo: string; arquivo?: File | Blob; tipoConteudo: string; respondeMensagemId?: string }) => {
-  if (!conversaSelecionada.value) return
+const aoEnviarComposer = async (payload: { conteudo: string; arquivo?: File | Blob; tipoConteudo: string; respondeMensagemId?: string; aoConcluir: (sucesso: boolean) => void }) => {
+  if (!conversaSelecionada.value) {
+    payload.aoConcluir(false)
+    return
+  }
 
+  const conversaId = conversaSelecionada.value.id
   enviandoMensagem.value = true
+  let sucesso = false
   try {
-    await chatApi.enviarMensagemFuncionario({
-      conversaId: conversaSelecionada.value.id,
+    const data = await chatApi.enviarMensagemFuncionario({
+      conversaId,
       funcionarioId: authStore.user?.id || '',
       funcionarioNome: authStore.user?.nome || '',
       conteudo: payload.conteudo,
@@ -429,28 +471,42 @@ const aoEnviarComposer = async (payload: { conteudo: string; arquivo?: File | Bl
       arquivo: payload.arquivo,
       token: authStore.token || undefined,
     })
-    mensagemRespondida.value = null
-    await carregarMensagens(conversaSelecionada.value.id)
+    sucesso = !!data?.success
+    if (sucesso) {
+      mensagemRespondida.value = null
+      await carregarMensagens(conversaId)
+    } else {
+      console.error('Erro ao enviar mensagem:', data?.error)
+    }
   } catch (error) {
     console.error('Erro ao enviar mensagem:', error)
   } finally {
     enviandoMensagem.value = false
+    payload.aoConcluir(sucesso)
   }
 }
 
 const assumirAtendimento = async () => {
   if (!conversaSelecionada.value) return
 
+  const conversaId = conversaSelecionada.value.id
   assumindoAtendimento.value = true
   try {
-    await chatApi.assumirAtendimento(
-      conversaSelecionada.value.id,
+    const data = await chatApi.assumirAtendimento(
+      conversaId,
       authStore.user?.id || '',
       authStore.user?.nome || '',
       authStore.token || undefined,
     )
-    conversaSelecionada.value.atendente_nome = authStore.user?.nome || ''
-    conversaSelecionada.value.status = 'em_atendimento'
+    if (data?.success) {
+      if (conversaSelecionada.value?.id === conversaId) {
+        conversaSelecionada.value.atendente_nome = authStore.user?.nome || ''
+        conversaSelecionada.value.status = 'em_atendimento'
+      }
+      aoReceberConversa({ id: conversaId, status: 'em_atendimento', atendente_nome: authStore.user?.nome || '' })
+    } else {
+      console.error('Erro ao assumir atendimento:', data?.error)
+    }
   } catch (error) {
     console.error('Erro ao assumir atendimento:', error)
   } finally {
@@ -460,13 +516,17 @@ const assumirAtendimento = async () => {
 
 const assumirAtendimentoDaLista = async (conversa: Conversa) => {
   try {
-    await chatApi.assumirAtendimento(
+    const data = await chatApi.assumirAtendimento(
       conversa.id,
       authStore.user?.id || '',
       authStore.user?.nome || '',
       authStore.token || undefined,
     )
-    aoReceberConversa({ id: conversa.id, status: 'em_atendimento', atendente_nome: authStore.user?.nome || '' })
+    if (data?.success) {
+      aoReceberConversa({ id: conversa.id, status: 'em_atendimento', atendente_nome: authStore.user?.nome || '' })
+    } else {
+      console.error('Erro ao assumir atendimento:', data?.error)
+    }
   } catch (error) {
     console.error('Erro ao assumir atendimento:', error)
   }
@@ -475,10 +535,18 @@ const assumirAtendimentoDaLista = async (conversa: Conversa) => {
 const finalizarConversa = async () => {
   if (!conversaSelecionada.value) return
 
+  const conversaId = conversaSelecionada.value.id
   finalizandoConversa.value = true
   try {
-    await chatApi.finalizarConversa(conversaSelecionada.value.id, authStore.user?.id || '', authStore.token || undefined)
-    conversaSelecionada.value.status = 'finalizado'
+    const data = await chatApi.finalizarConversa(conversaId, authStore.user?.id || '', authStore.token || undefined)
+    if (data?.success) {
+      if (conversaSelecionada.value?.id === conversaId) {
+        conversaSelecionada.value.status = 'finalizado'
+      }
+      aoReceberConversa({ id: conversaId, status: 'finalizado' })
+    } else {
+      console.error('Erro ao finalizar conversa:', data?.error)
+    }
   } catch (error) {
     console.error('Erro ao finalizar conversa:', error)
   } finally {
@@ -548,11 +616,16 @@ onMounted(async () => {
   await carregarConversas()
   await carregarTemplates()
 
-  canalConversas = ouvirConversas('filial_id', filialId.value || '', (linha: Partial<Conversa> & { id: string }) => {
+  canalConversas = ouvirConversas('filial_id', filialId.value || '', (linhaCrua: Partial<Conversa> & { id: string }) => {
+    const linha = normalizarConversaRealtime(linhaCrua)
     const eraNova = !conversas.value.some(c => c.id === linha.id)
     aoReceberConversa(linha)
 
     if (eraNova) {
+      // A linha crua da tabela não traz cliente_nome/ultima_mensagem (são
+      // derivados via join/subquery só na RPC do REST) — busca a versão
+      // completa em segundo plano, sem travar a UI otimista.
+      carregarConversas()
       notifyNewConversation(linha.cliente_nome || '', linha.titulo || '')
     } else if (conversaSelecionada.value?.id !== linha.id && (linha.mensagens_nao_lidas || 0) > 0) {
       notifyNewMessage(linha.cliente_nome || '', linha.ultima_mensagem || 'Nova mensagem')
