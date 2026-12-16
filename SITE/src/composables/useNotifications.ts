@@ -13,7 +13,7 @@ export function useNotifications() {
   // Verificar suporte a notificações
   const checkSupport = () => {
     isSupported.value = 'Notification' in window
-    isPermissionGranted.value = Notification.permission === 'granted'
+    isPermissionGranted.value = isSupported.value && Notification.permission === 'granted'
   }
 
   // Solicitar permissão

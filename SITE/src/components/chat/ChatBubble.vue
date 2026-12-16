@@ -19,6 +19,8 @@ const props = defineProps<{
   mensagemRespondida: { conteudo: string; remetente_tipo: string } | null;
 }>();
 
+defineEmits<{ responder: [] }>();
+
 function urlAbsolutaDoAnexo(url: string): string {
   if (url.startsWith('http')) return url;
   return `${import.meta.env.VITE_API_URL}${url}`;
@@ -31,7 +33,19 @@ function formatarHora(iso?: string): string {
 </script>
 
 <template>
-  <div class="flex" :class="props.mensagem.remetente_tipo === 'cliente' ? 'justify-start' : 'justify-end'">
+  <div
+    class="flex group"
+    :class="props.mensagem.remetente_tipo === 'cliente' ? 'justify-start' : 'justify-end'"
+  >
+    <button
+      v-if="props.mensagem.remetente_tipo !== 'sistema'"
+      type="button"
+      class="self-center mx-1 text-xs text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity"
+      title="Responder"
+      @click="$emit('responder')"
+    >
+      ↩
+    </button>
     <div
       class="max-w-xs lg:max-w-md px-4 py-2 rounded-lg"
       :class="props.mensagem.remetente_tipo === 'cliente'

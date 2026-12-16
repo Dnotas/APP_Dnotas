@@ -1,15 +1,17 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 interface Conversa {
   id: string;
-  cliente_nome: string;
-  titulo: string;
+  cliente_nome?: string;
+  titulo?: string;
   status: string;
-  prioridade: string;
-  mensagens_nao_lidas: number;
-  ultima_mensagem_em: string;
+  prioridade?: string;
+  atendente_nome?: string | null;
+  mensagens_nao_lidas?: number;
+  ultima_mensagem_em?: string;
   ultima_mensagem?: string;
 }
 
@@ -18,9 +20,13 @@ const props = defineProps<{
   selecionada?: boolean;
 }>();
 
-defineEmits<{ selecionar: [] }>();
+defineEmits<{ selecionar: []; assumir: [] }>();
 
-function formatarTempo(dateString: string): string {
+const nomeCliente = computed(() => props.conversa.cliente_nome || props.conversa.titulo || '?');
+const prioridade = computed(() => props.conversa.prioridade || 'normal');
+
+function formatarTempo(dateString?: string): string {
+  if (!dateString) return '';
   return formatDistanceToNow(new Date(dateString), { addSuffix: true, locale: ptBR });
 }
 
@@ -60,16 +66,16 @@ const prioridadeBadge: Record<string, string> = {
     @click="$emit('selecionar')"
   >
     <div
-      v-if="props.conversa.prioridade === 'alta' || props.conversa.prioridade === 'urgente'"
+      v-if="prioridade === 'alta' || prioridade === 'urgente'"
       class="absolute left-0 top-0 bottom-0 w-1"
-      :class="props.conversa.prioridade === 'urgente' ? 'bg-red-500' : 'bg-orange-400'"
+      :class="prioridade === 'urgente' ? 'bg-red-500' : 'bg-orange-400'"
     ></div>
 
     <div class="flex items-start space-x-3">
       <div class="flex-shrink-0 relative">
         <div class="h-10 w-10 rounded-full bg-primary-600 flex items-center justify-center">
           <span class="text-white text-sm font-medium">
-            {{ props.conversa.cliente_nome.charAt(0).toUpperCase() }}
+            {{ nomeCliente.charAt(0).toUpperCase() }}
           </span>
         </div>
         <div
@@ -81,11 +87,11 @@ const prioridadeBadge: Record<string, string> = {
       <div class="flex-1 min-w-0">
         <div class="flex items-center justify-between">
           <p class="text-sm font-medium text-gray-900 truncate">
-            {{ props.conversa.cliente_nome }}
+            {{ nomeCliente }}
           </p>
           <div class="flex items-center space-x-1">
             <span
-              v-if="props.conversa.mensagens_nao_lidas > 0"
+              v-if="(props.conversa.mensagens_nao_lidas || 0) > 0"
               class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800"
             >
               {{ props.conversa.mensagens_nao_lidas }}
@@ -96,7 +102,7 @@ const prioridadeBadge: Record<string, string> = {
           </div>
         </div>
 
-        <p class="text-sm font-medium text-gray-600 truncate mt-1">
+        <p v-if="props.conversa.titulo" class="text-sm font-medium text-gray-600 truncate mt-1">
           {{ props.conversa.titulo }}
         </p>
 
@@ -108,12 +114,21 @@ const prioridadeBadge: Record<string, string> = {
             {{ statusText[props.conversa.status] || props.conversa.status }}
           </span>
 
-          <span
-            v-if="props.conversa.prioridade !== 'normal'"
-            class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-            :class="prioridadeBadge[props.conversa.prioridade] || 'bg-gray-100 text-gray-800'"
+          <button
+            v-if="props.conversa.status === 'aberto'"
+            type="button"
+            class="text-xs font-medium text-primary-600 hover:underline"
+            @click.stop="$emit('assumir')"
           >
-            {{ props.conversa.prioridade.charAt(0).toUpperCase() + props.conversa.prioridade.slice(1) }}
+            Assumir
+          </button>
+
+          <span
+            v-else-if="prioridade !== 'normal'"
+            class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+            :class="prioridadeBadge[prioridade] || 'bg-gray-100 text-gray-800'"
+          >
+            {{ prioridade.charAt(0).toUpperCase() + prioridade.slice(1) }}
           </span>
         </div>
 
