@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'chat_list_screen.dart';
+import '../features/chat/ui/chat_list_screen.dart';
 
 class ChatScreen extends StatelessWidget {
   const ChatScreen({super.key});
