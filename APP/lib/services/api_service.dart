@@ -17,7 +17,7 @@ class ApiService {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',
         },
-      ).timeout(const Duration(seconds: 10));
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -64,7 +64,7 @@ class ApiService {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',
         },
-      ).timeout(const Duration(seconds: 10));
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -88,7 +88,7 @@ class ApiService {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',
         },
-      ).timeout(const Duration(seconds: 10));
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -118,7 +118,7 @@ class ApiService {
           'tipo': 'texto',
           'remetente': 'cliente',
         }),
-      ).timeout(const Duration(seconds: 10));
+      );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = json.decode(response.body);
@@ -142,7 +142,7 @@ class ApiService {
           'cnpj': cnpj,
           'senha': senha,
         }),
-      ).timeout(const Duration(seconds: 10));
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -165,7 +165,7 @@ class ApiService {
         Uri.parse('$baseUrl/api/auth/register'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode(userData),
-      ).timeout(const Duration(seconds: 10));
+      );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = json.decode(response.body);
@@ -289,7 +289,7 @@ class ApiService {
           'tipo_periodo': tipoPeriodo,
           'observacoes': observacoes,
         }),
-      ).timeout(const Duration(seconds: 10));
+      );
 
       print('Response Status: ${response.statusCode}');
       print('Response Body: ${response.body}');
@@ -328,7 +328,7 @@ class ApiService {
       final response = await http.get(
         Uri.parse('$baseUrl/api/solicitacoes/relatorio/$cnpj'),
         headers: headers,
-      ).timeout(const Duration(seconds: 10));
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -359,7 +359,7 @@ class ApiService {
       final response = await http.get(
         Uri.parse('$baseUrl/api/relatorios/processado/$solicitacaoId'),
         headers: headers,
-      ).timeout(const Duration(seconds: 10));
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -387,7 +387,7 @@ class ApiService {
         headers: {
           'Content-Type': 'application/json',
         },
-      ).timeout(const Duration(seconds: 10));
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -422,7 +422,7 @@ class ApiService {
           'descricao': description,
           'prioridade': priority,
         }),
-      ).timeout(const Duration(seconds: 10));
+      );
 
       return json.decode(response.body);
     } catch (e) {
@@ -439,7 +439,7 @@ class ApiService {
         headers: {
           'Content-Type': 'application/json',
         },
-      ).timeout(const Duration(seconds: 10));
+      );
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -483,7 +483,7 @@ class ApiService {
         request.fields['responde_mensagem_id'] = respondeMensagemId;
       }
 
-      final streamedResponse = await request.send().timeout(const Duration(seconds: 20));
+      final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
 
       return json.decode(response.body);
@@ -501,7 +501,7 @@ class ApiService {
         headers: {
           'Content-Type': 'application/json',
         },
-      ).timeout(const Duration(seconds: 10));
+      );
 
       return json.decode(response.body);
     } catch (e) {
