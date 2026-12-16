@@ -153,3 +153,109 @@ test('ao enviar mensagem do funcionario, dispara push pro cliente com o cnpj da 
     })
   );
 });
+
+test('envio do cliente repassa responde_mensagem_id para a RPC como p_responde_mensagem_id', async () => {
+  const rpc = jest.fn(async () => ({ data: 'msg-2', error: null }));
+  const supabaseMock = {
+    from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { nome_empresa: 'Empresa X' }, error: null }) }) }) }),
+    rpc,
+  };
+  const app = appComChatRouter(supabaseMock);
+  const res = await request(app)
+    .post('/api/chat/messages/send')
+    .field('conversa_id', 'conv-1')
+    .field('cliente_cnpj', '123')
+    .field('conteudo', 'respondendo')
+    .field('responde_mensagem_id', 'msg-anterior-1');
+
+  expect(res.status).toBe(200);
+  expect(rpc).toHaveBeenCalledWith(
+    'enviar_mensagem_chat',
+    expect.objectContaining({ p_responde_mensagem_id: 'msg-anterior-1' })
+  );
+});
+
+test('envio do cliente sem responde_mensagem_id manda p_responde_mensagem_id null para a RPC', async () => {
+  const rpc = jest.fn(async () => ({ data: 'msg-3', error: null }));
+  const supabaseMock = {
+    from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { nome_empresa: 'Empresa X' }, error: null }) }) }) }),
+    rpc,
+  };
+  const app = appComChatRouter(supabaseMock);
+  const res = await request(app)
+    .post('/api/chat/messages/send')
+    .field('conversa_id', 'conv-1')
+    .field('cliente_cnpj', '123')
+    .field('conteudo', 'sem resposta');
+
+  expect(res.status).toBe(200);
+  expect(rpc).toHaveBeenCalledWith(
+    'enviar_mensagem_chat',
+    expect.objectContaining({ p_responde_mensagem_id: null })
+  );
+});
+
+test('envio do funcionario repassa responde_mensagem_id para a RPC como p_responde_mensagem_id', async () => {
+  const rpc = jest.fn(async () => ({ data: 'msg-staff-2', error: null }));
+  const supabaseMock = {
+    from: (table) => {
+      if (table === 'conversas') {
+        return { select: () => ({ eq: () => ({ single: async () => ({ data: { cliente_cnpj: '123' }, error: null }) }) }) };
+      }
+      if (table === 'clientes') {
+        return { select: () => ({ eq: () => ({ single: async () => ({ data: { fcm_token: 'TOKEN123' }, error: null }) }) }) };
+      }
+      return {};
+    },
+    rpc,
+  };
+  const app = appComChatRouter(supabaseMock);
+  const { enviarPushNovaMensagem } = require('../services/chatPush');
+  enviarPushNovaMensagem.mockResolvedValue(true);
+
+  const res = await request(app)
+    .post('/api/chat/messages/send-staff')
+    .field('conversa_id', 'conv-1')
+    .field('funcionario_id', 'func-1')
+    .field('funcionario_nome', 'Ana')
+    .field('conteudo', 'respondendo ao cliente')
+    .field('responde_mensagem_id', 'msg-anterior-2');
+
+  expect(res.status).toBe(200);
+  expect(rpc).toHaveBeenCalledWith(
+    'enviar_mensagem_chat',
+    expect.objectContaining({ p_responde_mensagem_id: 'msg-anterior-2' })
+  );
+});
+
+test('envio do funcionario sem responde_mensagem_id manda p_responde_mensagem_id null para a RPC', async () => {
+  const rpc = jest.fn(async () => ({ data: 'msg-staff-3', error: null }));
+  const supabaseMock = {
+    from: (table) => {
+      if (table === 'conversas') {
+        return { select: () => ({ eq: () => ({ single: async () => ({ data: { cliente_cnpj: '123' }, error: null }) }) }) };
+      }
+      if (table === 'clientes') {
+        return { select: () => ({ eq: () => ({ single: async () => ({ data: { fcm_token: 'TOKEN123' }, error: null }) }) }) };
+      }
+      return {};
+    },
+    rpc,
+  };
+  const app = appComChatRouter(supabaseMock);
+  const { enviarPushNovaMensagem } = require('../services/chatPush');
+  enviarPushNovaMensagem.mockResolvedValue(true);
+
+  const res = await request(app)
+    .post('/api/chat/messages/send-staff')
+    .field('conversa_id', 'conv-1')
+    .field('funcionario_id', 'func-1')
+    .field('funcionario_nome', 'Ana')
+    .field('conteudo', 'sem resposta');
+
+  expect(res.status).toBe(200);
+  expect(rpc).toHaveBeenCalledWith(
+    'enviar_mensagem_chat',
+    expect.objectContaining({ p_responde_mensagem_id: null })
+  );
+});

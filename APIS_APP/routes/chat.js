@@ -135,7 +135,7 @@ router.get('/conversations/client/:cnpj', async (req, res) => {
 // 3. ENVIAR MENSAGEM (CLIENTE)
 router.post('/messages/send', upload.single('arquivo'), async (req, res) => {
   try {
-    const { conversa_id, cliente_cnpj, conteudo, tipo_conteudo = 'texto' } = req.body;
+    const { conversa_id, cliente_cnpj, conteudo, tipo_conteudo = 'texto', responde_mensagem_id } = req.body;
 
     if (!conversa_id || !cliente_cnpj || !conteudo) {
       return res.status(400).json({
@@ -182,7 +182,8 @@ router.post('/messages/send', upload.single('arquivo'), async (req, res) => {
       p_arquivo_nome: arquivo_nome,
       p_arquivo_url: arquivo_url,
       p_arquivo_tamanho: arquivo_tamanho,
-      p_arquivo_tipo: arquivo_tipo
+      p_arquivo_tipo: arquivo_tipo,
+      p_responde_mensagem_id: responde_mensagem_id || null
     });
 
     if (error) {
@@ -329,7 +330,7 @@ router.post('/conversations/:conversa_id/assume', async (req, res) => {
 // 7. ENVIAR MENSAGEM (FUNCIONÁRIO)
 router.post('/messages/send-staff', upload.single('arquivo'), async (req, res) => {
   try {
-    const { conversa_id, funcionario_id, funcionario_nome, conteudo, tipo_conteudo = 'texto' } = req.body;
+    const { conversa_id, funcionario_id, funcionario_nome, conteudo, tipo_conteudo = 'texto', responde_mensagem_id } = req.body;
 
     if (!conversa_id || !funcionario_id || !funcionario_nome || !conteudo) {
       return res.status(400).json({
@@ -362,7 +363,8 @@ router.post('/messages/send-staff', upload.single('arquivo'), async (req, res) =
       p_arquivo_nome: arquivo_nome,
       p_arquivo_url: arquivo_url,
       p_arquivo_tamanho: arquivo_tamanho,
-      p_arquivo_tipo: arquivo_tipo
+      p_arquivo_tipo: arquivo_tipo,
+      p_responde_mensagem_id: responde_mensagem_id || null
     });
 
     if (error) {
