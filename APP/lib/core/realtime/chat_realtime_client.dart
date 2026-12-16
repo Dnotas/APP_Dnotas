@@ -69,7 +69,7 @@ class SupabaseChatRealtimeClient implements ChatRealtimeClient {
       ChannelFilter(
         event: '*',
         schema: 'public',
-        table: 'conversas',
+        table: 'chat_conversations',
         filter: '$filtroColuna=eq.$filtroValor',
       ),
       (payload, [ref]) => aoMudar(_registroNovo(payload)),
