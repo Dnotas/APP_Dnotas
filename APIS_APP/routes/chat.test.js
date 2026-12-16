@@ -119,7 +119,7 @@ test('rejeita tipo de arquivo nao permitido', async () => {
 test('ao enviar mensagem do funcionario, dispara push pro cliente com o cnpj da conversa', async () => {
   const supabaseMock = {
     from: (table) => {
-      if (table === 'conversas') {
+      if (table === 'chat_conversations') {
         return { select: () => ({ eq: () => ({ single: async () => ({ data: { cliente_cnpj: '123' }, error: null }) }) }) };
       }
       if (table === 'clientes') {
@@ -199,7 +199,7 @@ test('envio do funcionario repassa responde_mensagem_id para a RPC como p_respon
   const rpc = jest.fn(async () => ({ data: 'msg-staff-2', error: null }));
   const supabaseMock = {
     from: (table) => {
-      if (table === 'conversas') {
+      if (table === 'chat_conversations') {
         return { select: () => ({ eq: () => ({ single: async () => ({ data: { cliente_cnpj: '123' }, error: null }) }) }) };
       }
       if (table === 'clientes') {
@@ -232,7 +232,7 @@ test('envio do funcionario sem responde_mensagem_id manda p_responde_mensagem_id
   const rpc = jest.fn(async () => ({ data: 'msg-staff-3', error: null }));
   const supabaseMock = {
     from: (table) => {
-      if (table === 'conversas') {
+      if (table === 'chat_conversations') {
         return { select: () => ({ eq: () => ({ single: async () => ({ data: { cliente_cnpj: '123' }, error: null }) }) }) };
       }
       if (table === 'clientes') {

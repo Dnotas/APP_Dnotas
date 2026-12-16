@@ -378,7 +378,7 @@ router.post('/messages/send-staff', upload.single('arquivo'), async (req, res) =
     // resposta do envio da mensagem.
     (async () => {
       const { data: conversa, error: conversaError } = await supabase
-        .from('conversas')
+        .from('chat_conversations')
         .select('cliente_cnpj')
         .eq('id', conversa_id)
         .single();
