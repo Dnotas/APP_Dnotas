@@ -12,7 +12,7 @@ import ReportsView from '@/views/ReportsView.vue'
 import FinancialView from '@/views/FinancialView.vue'
 
 const router = createRouter({
-  history: createWebHashHistory('/APP_Dnotas/'),
+  history: createWebHashHistory('/'),
   routes: [
     {
       path: '/',
