@@ -1,9 +1,11 @@
 const express = require('express');
 const { createClient } = require('@supabase/supabase-js');
+const admin = require('firebase-admin');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const { chatUploadFileFilter } = require('../services/chatFileFilter');
+const { enviarPushNovaMensagem } = require('../services/chatPush');
 const router = express.Router();
 
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -369,7 +371,25 @@ router.post('/messages/send-staff', upload.single('arquivo'), async (req, res) =
 
     console.log(`📨 Mensagem enviada - Funcionário: ${funcionario_nome}, Conversa: ${conversa_id}`);
 
-    // TODO: Enviar notificação push para cliente
+    // Notifica o cliente via push (FCM) para o caso do app dele estar fechado
+    // ou em segundo plano. Fire-and-forget: nunca deve atrasar nem derrubar a
+    // resposta do envio da mensagem.
+    (async () => {
+      const { data: conversa, error: conversaError } = await supabase
+        .from('conversas')
+        .select('cliente_cnpj')
+        .eq('id', conversa_id)
+        .single();
+
+      if (!conversaError && conversa && conversa.cliente_cnpj) {
+        await enviarPushNovaMensagem(supabase, admin, {
+          cnpjDestino: conversa.cliente_cnpj,
+          remetenteNome: funcionario_nome,
+          conteudo,
+          conversaId: conversa_id
+        });
+      }
+    })().catch(() => {});
 
     res.json({
       success: true,

@@ -1,5 +1,6 @@
 jest.mock('@supabase/supabase-js');
 jest.mock('firebase-admin', () => ({ messaging: () => ({ send: jest.fn() }) }));
+jest.mock('../services/chatPush');
 const request = require('supertest');
 const express = require('express');
 const fs = require('fs');
@@ -113,4 +114,42 @@ test('rejeita tipo de arquivo nao permitido', async () => {
     .attach('arquivo', Buffer.from('x'), { filename: 'virus.exe', contentType: 'application/octet-stream' });
   expect(res.status).toBe(500);
   expect(res.body.success).toBe(false);
+});
+
+test('ao enviar mensagem do funcionario, dispara push pro cliente com o cnpj da conversa', async () => {
+  const supabaseMock = {
+    from: (table) => {
+      if (table === 'conversas') {
+        return { select: () => ({ eq: () => ({ single: async () => ({ data: { cliente_cnpj: '123' }, error: null }) }) }) };
+      }
+      if (table === 'clientes') {
+        return { select: () => ({ eq: () => ({ single: async () => ({ data: { fcm_token: 'TOKEN123' }, error: null }) }) }) };
+      }
+      return {};
+    },
+    rpc: async () => ({ data: 'msg-staff-1', error: null }),
+  };
+  const app = appComChatRouter(supabaseMock);
+  const { enviarPushNovaMensagem } = require('../services/chatPush');
+  enviarPushNovaMensagem.mockResolvedValue(true);
+
+  const res = await request(app)
+    .post('/api/chat/messages/send-staff')
+    .field('conversa_id', 'conv-1')
+    .field('funcionario_id', 'func-1')
+    .field('funcionario_nome', 'Ana')
+    .field('conteudo', 'Olá, tudo certo com sua nota!');
+
+  expect(res.status).toBe(200);
+  expect(res.body.success).toBe(true);
+  expect(enviarPushNovaMensagem).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.anything(),
+    expect.objectContaining({
+      cnpjDestino: '123',
+      remetenteNome: 'Ana',
+      conteudo: 'Olá, tudo certo com sua nota!',
+      conversaId: 'conv-1'
+    })
+  );
 });
