@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../utils/app_theme.dart';
+import '../core/theme/tokens.dart';
 import '../widgets/filial_selector.dart';
 import '../mixins/update_checker_mixin.dart';
 import '../services/update_debug_service.dart';
@@ -15,6 +17,9 @@ import '../features/marketplace/data/marketplace_repository.dart';
 import '../features/marketplace/marketplace_dispositivo.dart';
 import '../features/marketplace/push/marketplace_push.dart';
 import '../features/marketplace/ui/marketplace_screen.dart';
+import '../features/chat/push/chat_push.dart';
+import '../features/chat/data/chat_api.dart';
+import '../features/chat/ui/chat_conversation_screen.dart';
 import '../services/notification_service.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -42,6 +47,13 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin, Widget
       final nav = context.read<AppNavigation>();
       final repo = context.read<MarketplaceRepository>();
       _ouvintePush = (data) {
+        final destinoChat = destinoDoPushChat(data);
+        if (destinoChat != null) {
+          if (!mounted || _saindo) return;
+          Navigator.of(context).popUntil((r) => r.isFirst);
+          _abrirConversaDoPush(destinoChat, auth);
+          return;
+        }
         final d = destinoDoPush(data);
         if (d == null || !mounted || _saindo) return;
         // push de CNPJ que não é desta conta: ignora sem mexer na tela
@@ -81,6 +93,38 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin, Widget
         if (mounted) _registrarAparelho(repo, auth, tentarDeNovo: false);
       });
     }
+  }
+
+  /// Navega pra tela de conversa a partir de um push, buscando título/status
+  /// reais (o payload do push só traz o id); se a busca falhar, usa valores
+  /// de fallback em vez de travar a navegação.
+  Future<void> _abrirConversaDoPush(ChatDestino destino, AuthProvider auth) async {
+    String title = 'Conversa';
+    String status = 'aberto';
+    try {
+      final cnpj = auth.currentCnpj;
+      if (cnpj != null) {
+        final conversas = await ApiServiceChatApi().buscarConversas(cnpj);
+        final conversa = conversas.firstWhere(
+          (c) => c['id'] == destino.conversaId,
+          orElse: () => null,
+        );
+        if (conversa != null) {
+          title = conversa['titulo'] ?? title;
+          status = conversa['status'] ?? status;
+        }
+      }
+    } catch (_) {}
+    if (!mounted || _saindo) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ChatConversationScreen(
+          conversationId: destino.conversaId,
+          title: title,
+          status: status,
+        ),
+      ),
+    );
   }
 
   /// Ao voltar ao app, tenta de novo o registro se ele ainda não deu certo nesta
@@ -131,31 +175,18 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin, Widget
       appBar: AppBar(
         title: Row(
           children: [
-            Container(
-              width: 32,
-              height: 16,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Image.asset(
-                'assets/images/logo_dnotas.png',
-                fit: BoxFit.contain,
-              ),
-            ),
-            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     authProvider.currentCompanyName ?? 'DNOTAS',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, letterSpacing: -0.1),
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
                     'CNPJ: ${_formatCnpj(authProvider.currentCnpj ?? '')}',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    style: const TextStyle(fontSize: 12, color: DnColors.textSecondary),
                   ),
                 ],
               ),
@@ -167,7 +198,7 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin, Widget
           const FilialSelector(),
           // Sino: notas emitidas do Marketplace
           IconButton(
-            icon: const Icon(Icons.notifications_outlined),
+            icon: const Icon(CupertinoIcons.bell, size: 21),
             tooltip: 'Notas emitidas',
             onPressed: () => nav.abrirMarketplace(const MarketplaceDestino(aba: MarketplaceAba.emitidas)),
           ),
@@ -182,10 +213,10 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin, Widget
                 radius: 22,
                 child: CircleAvatar(
                   radius: 16,
-                  backgroundColor: Colors.white.withOpacity(0.1),
+                  backgroundColor: DnColors.surfaceRaised,
                   child: Text(
                     _iniciais(authProvider.currentCompanyName ?? 'DNOTAS'),
-                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                    style: const TextStyle(color: DnColors.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
@@ -209,17 +240,44 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin, Widget
           const BoletosScreen(),
         ],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
-        currentIndex: nav.aba.index,
-        onTap: (i) => nav.irPara(AbaApp.values[i]),
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.chat_bubble_outline), label: 'Chat'),
-          BottomNavigationBarItem(icon: Icon(Icons.storefront_outlined), label: 'Marketplace'),
-          BottomNavigationBarItem(icon: Icon(Icons.folder_outlined), label: 'Relatórios'),
-          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: 'Boletos'),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: DnColors.border, width: 0.5)),
+        ),
+        child: BottomNavigationBar(
+          type: BottomNavigationBarType.fixed,
+          currentIndex: nav.aba.index,
+          onTap: (i) => nav.irPara(AbaApp.values[i]),
+          selectedLabelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          unselectedLabelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+          items: [
+            _item(CupertinoIcons.chat_bubble_2, CupertinoIcons.chat_bubble_2_fill, 'Chat', nav.aba.index == 0),
+            _item(CupertinoIcons.bag, CupertinoIcons.bag_fill, 'Marketplace', nav.aba.index == 1),
+            _item(CupertinoIcons.doc_text, CupertinoIcons.doc_text_fill, 'Relatórios', nav.aba.index == 2),
+            _item(CupertinoIcons.creditcard, CupertinoIcons.creditcard_fill, 'Boletos', nav.aba.index == 3),
+          ],
+        ),
       ),
+    );
+  }
+
+  BottomNavigationBarItem _item(IconData outline, IconData filled, String label, bool selecionado) {
+    final icone = Icon(
+      selecionado ? filled : outline,
+      color: selecionado ? DnColors.textPrimary : DnColors.textSecondary,
+    );
+    return BottomNavigationBarItem(
+      icon: selecionado
+          ? Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+              decoration: BoxDecoration(
+                color: DnColors.surfaceRaised,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: icone,
+            )
+          : Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: icone),
+      label: label,
     );
   }
 
