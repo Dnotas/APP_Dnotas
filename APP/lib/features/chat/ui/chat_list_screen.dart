@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 import '../../../core/realtime/chat_realtime_client.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../providers/auth_provider.dart';
-import '../../../screens/chat_conversation_screen.dart';
 import '../data/chat_api.dart';
+import 'chat_conversation_screen.dart';
 
 class ChatListScreen extends StatefulWidget {
   final ChatApi? api;
