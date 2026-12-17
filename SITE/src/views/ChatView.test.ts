@@ -125,4 +125,50 @@ describe('ChatView', () => {
 
     expect(wrapper.text()).toContain('chegou via realtime');
   });
+
+  it('mostra as abas Aguardando, Atendendo e Finalizados com a contagem de cada uma', async () => {
+    const wrapper = mount(ChatView, { global: { plugins: [createTestingPinia()] } });
+    const { __dispararConversa } = await import('@/composables/useChatRealtime') as any;
+    __dispararConversa({ id: 'c1', titulo: 'Suporte 1', status: 'aberto' });
+    __dispararConversa({ id: 'c2', titulo: 'Suporte 2', status: 'aberto' });
+    __dispararConversa({ id: 'c3', titulo: 'Suporte 3', status: 'em_atendimento', atendente_nome: 'Eu' });
+    __dispararConversa({ id: 'c4', titulo: 'Suporte 4', status: 'finalizado' });
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('Aguardando');
+    expect(wrapper.text()).toContain('Atendendo');
+    expect(wrapper.text()).toContain('Finalizados');
+    expect(wrapper.text()).toContain('2');
+  });
+
+  it('clicar na aba Atendendo mostra só as conversas em_atendimento', async () => {
+    const wrapper = mount(ChatView, { global: { plugins: [createTestingPinia()] } });
+    const { __dispararConversa } = await import('@/composables/useChatRealtime') as any;
+    __dispararConversa({ id: 'c1', titulo: 'Conversa Aberta', status: 'aberto' });
+    __dispararConversa({ id: 'c2', titulo: 'Conversa Atendendo', status: 'em_atendimento', atendente_nome: 'Eu' });
+    __dispararConversa({ id: 'c3', titulo: 'Conversa Finalizada', status: 'finalizado' });
+    await wrapper.vm.$nextTick();
+
+    const abaAtendendo = wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Atendendo'));
+    await abaAtendendo!.trigger('click');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('Conversa Atendendo');
+    expect(wrapper.text()).not.toContain('Conversa Aberta');
+    expect(wrapper.text()).not.toContain('Conversa Finalizada');
+  });
+
+  it('o filtro "Fila" mostra só as conversas da prioridade selecionada', async () => {
+    const wrapper = mount(ChatView, { global: { plugins: [createTestingPinia()] } });
+    const { __dispararConversa } = await import('@/composables/useChatRealtime') as any;
+    __dispararConversa({ id: 'c1', titulo: 'Conversa Normal', status: 'aberto', prioridade: 'normal' });
+    __dispararConversa({ id: 'c2', titulo: 'Conversa Urgente', status: 'aberto', prioridade: 'urgente' });
+    await wrapper.vm.$nextTick();
+
+    await wrapper.find('select').setValue('urgente');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('Conversa Urgente');
+    expect(wrapper.text()).not.toContain('Conversa Normal');
+  });
 });

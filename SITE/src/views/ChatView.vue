@@ -42,16 +42,19 @@
               </div>
             </div>
 
-            <select
-              v-model="filtroStatus"
-              class="block w-full py-2 px-3 border border-dn-border bg-white text-gray-900 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 sm:text-sm"
-            >
-              <option value="">Todos os status</option>
-              <option value="aberto">Aberto</option>
-              <option value="em_atendimento">Em atendimento</option>
-              <option value="aguardando_cliente">Aguardando cliente</option>
-              <option value="finalizado">Finalizado</option>
-            </select>
+            <div class="flex items-center justify-between gap-2">
+              <DnTabs :tabs="tabsStatus" v-model="abaAtiva" />
+
+              <select
+                v-model="filtroPrioridade"
+                class="py-2 px-3 border border-dn-border bg-white text-gray-900 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 text-sm"
+              >
+                <option value="">Todas as filas</option>
+                <option value="normal">Normal</option>
+                <option value="alta">Alta</option>
+                <option value="urgente">Urgente</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -236,6 +239,7 @@ import { criarClienteRealtime } from '@/services/supabaseRealtime'
 import { useChatRealtime } from '@/composables/useChatRealtime'
 import * as chatApi from '@/services/chatApi'
 import AppLayout from '@/components/AppLayout.vue'
+import DnTabs from '@/components/ui/DnTabs.vue'
 import ConversationListItem from '@/components/chat/ConversationListItem.vue'
 import ChatBubble from '@/components/chat/ChatBubble.vue'
 import ChatComposer from '@/components/chat/ChatComposer.vue'
@@ -295,7 +299,11 @@ let canalMensagens: RealtimeChannel | null = null
 
 // Estado reativo
 const searchQuery = ref('')
-const filtroStatus = ref('')
+// '' = nenhuma aba filtra (mantém o comportamento antigo do dropdown "Todos
+// os status" como estado inicial); vira 'aberto'/'em_atendimento'/'finalizado'
+// ao clicar numa aba do DnTabs.
+const abaAtiva = ref('')
+const filtroPrioridade = ref('')
 const conversas = ref<Conversa[]>([])
 const conversaSelecionada = ref<Conversa | null>(null)
 const mensagens = ref<Mensagem[]>([])
@@ -326,6 +334,20 @@ const filialId = computed(() => {
     : authStore.user?.organizacao_id
 })
 
+const contagemPorStatus = computed(() => {
+  const contagem: Record<string, number> = { aberto: 0, em_atendimento: 0, finalizado: 0 }
+  for (const conv of conversas.value) {
+    if (contagem[conv.status] !== undefined) contagem[conv.status]++
+  }
+  return contagem
+})
+
+const tabsStatus = computed(() => [
+  { value: 'aberto', label: 'Aguardando', count: contagemPorStatus.value.aberto },
+  { value: 'em_atendimento', label: 'Atendendo', count: contagemPorStatus.value.em_atendimento },
+  { value: 'finalizado', label: 'Finalizados', count: contagemPorStatus.value.finalizado },
+])
+
 const conversasFiltradas = computed(() => {
   let resultado = conversas.value
 
@@ -336,8 +358,12 @@ const conversasFiltradas = computed(() => {
     )
   }
 
-  if (filtroStatus.value) {
-    resultado = resultado.filter(conv => conv.status === filtroStatus.value)
+  if (abaAtiva.value) {
+    resultado = resultado.filter(conv => conv.status === abaAtiva.value)
+  }
+
+  if (filtroPrioridade.value) {
+    resultado = resultado.filter(conv => (conv.prioridade || 'normal') === filtroPrioridade.value)
   }
 
   return [...resultado].sort((a, b) => {
