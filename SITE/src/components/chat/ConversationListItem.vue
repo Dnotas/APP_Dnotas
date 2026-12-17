@@ -20,7 +20,7 @@ const props = defineProps<{
   selecionada?: boolean;
 }>();
 
-defineEmits<{ selecionar: []; assumir: [] }>();
+defineEmits<{ selecionar: []; assumir: []; finalizar: [] }>();
 
 const nomeCliente = computed(() => props.conversa.cliente_nome || props.conversa.titulo || '?');
 const prioridade = computed(() => props.conversa.prioridade || 'normal');
@@ -114,14 +114,22 @@ const prioridadeBadge: Record<string, string> = {
             {{ statusText[props.conversa.status] || props.conversa.status }}
           </span>
 
-          <button
-            v-if="props.conversa.status === 'aberto'"
-            type="button"
-            class="text-xs font-medium text-primary-600 hover:underline"
-            @click.stop="$emit('assumir')"
-          >
-            Assumir
-          </button>
+          <div v-if="props.conversa.status === 'aberto'" class="flex items-center gap-3">
+            <button
+              type="button"
+              class="text-xs font-medium text-primary-600 hover:underline"
+              @click.stop="$emit('assumir')"
+            >
+              Assumir
+            </button>
+            <button
+              type="button"
+              class="text-xs font-medium text-gray-500 hover:underline"
+              @click.stop="$emit('finalizar')"
+            >
+              Finalizar
+            </button>
+          </div>
 
           <span
             v-else-if="prioridade !== 'normal'"

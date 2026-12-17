@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="flex h-screen bg-dn-bg">
+    <div class="flex h-full bg-dn-bg">
       <!-- Sidebar de conversas -->
       <div class="w-80 bg-dn-surface border-r border-dn-border flex flex-col">
         <!-- Header da sidebar -->
@@ -76,6 +76,7 @@
               :selecionada="conversaSelecionada?.id === conversa.id"
               @selecionar="selecionarConversa(conversa)"
               @assumir="assumirAtendimentoDaLista(conversa)"
+              @finalizar="finalizarConversaDaLista(conversa)"
             />
           </div>
         </div>
@@ -578,6 +579,32 @@ const assumirAtendimentoDaLista = async (conversa: Conversa) => {
     }
   } catch (error) {
     console.error('Erro ao assumir atendimento:', error)
+  }
+}
+
+const finalizarConversaDaLista = async (conversa: Conversa) => {
+  try {
+    // finalizar_conversa só deixa finalizar quem já assumiu — assume antes,
+    // em sequência, pra funcionar direto da lista sem abrir a conversa.
+    const assumir = await chatApi.assumirAtendimento(
+      conversa.id,
+      authStore.user?.id || '',
+      authStore.user?.nome || '',
+      authStore.token || undefined,
+    )
+    if (!assumir?.success) {
+      console.error('Erro ao assumir atendimento antes de finalizar:', assumir?.error)
+      return
+    }
+
+    const data = await chatApi.finalizarConversa(conversa.id, authStore.user?.id || '', authStore.token || undefined)
+    if (data?.success) {
+      aoReceberConversa({ id: conversa.id, status: 'finalizado', atendente_nome: authStore.user?.nome || '' })
+    } else {
+      console.error('Erro ao finalizar conversa:', data?.error)
+    }
+  } catch (error) {
+    console.error('Erro ao finalizar conversa da lista:', error)
   }
 }
 
