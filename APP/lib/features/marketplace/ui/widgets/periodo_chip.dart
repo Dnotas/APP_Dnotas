@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/tokens.dart';
 import '../sheets/sheet_base.dart';
@@ -38,7 +39,7 @@ class PeriodoChip extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (d == dias) const Icon(Icons.check, size: 18, color: DnColors.textPrimary),
+                    if (d == dias) const Icon(CupertinoIcons.checkmark_alt, size: 18, color: DnColors.textPrimary),
                   ],
                 ),
               ),
@@ -65,15 +66,16 @@ class PeriodoChip extends StatelessWidget {
                 height: 36,
                 padding: const EdgeInsets.only(left: DnSpace.md, right: DnSpace.sm),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
+                  color: DnColors.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: DnColors.border),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Últimos $dias dias', style: const TextStyle(fontSize: 12, color: Colors.white)),
+                    Text('$dias dias', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: DnColors.textPrimary)),
                     const SizedBox(width: 2),
-                    const Icon(Icons.expand_more, size: 16, color: Colors.white),
+                    const Icon(CupertinoIcons.chevron_down, size: 13, color: DnColors.textSecondary),
                   ],
                 ),
               ),

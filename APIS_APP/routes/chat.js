@@ -4,6 +4,7 @@ const admin = require('firebase-admin');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const { chatUploadFileFilter } = require('../services/chatFileFilter');
 const { enviarPushNovaMensagem } = require('../services/chatPush');
 const router = express.Router();
@@ -42,7 +43,7 @@ const upload = multer({
 // 1. INICIAR NOVA CONVERSA
 router.post('/conversations/start', async (req, res) => {
   try {
-    const { cliente_cnpj, titulo, descricao, prioridade = 'normal' } = req.body;
+    const { cliente_cnpj, titulo, descricao, nome_empresa, prioridade = 'normal' } = req.body;
 
     if (!cliente_cnpj || !titulo) {
       return res.status(400).json({
@@ -51,19 +52,61 @@ router.post('/conversations/start', async (req, res) => {
       });
     }
 
-    // Verificar se cliente existe e está ativo
-    const { data: cliente, error: clienteError } = await supabase
+    // Verificar se cliente já existe na tabela legada `clientes`. Clientes
+    // que só passaram pelo login do marketplace (NFE_MARKET) nunca ganham
+    // uma linha aqui, então ausência de linha NÃO significa cliente inválido
+    // — só ausência de inativação explícita (is_active = false) bloqueia.
+    const { data: clienteExistente } = await supabase
       .from('clientes')
-      .select('cnpj, nome_empresa, filial_id')
+      .select('cnpj, nome_empresa, filial_id, is_active')
       .eq('cnpj', cliente_cnpj)
-      .eq('is_active', true)
-      .single();
+      .maybeSingle();
 
-    if (clienteError || !cliente) {
+    if (clienteExistente && !clienteExistente.is_active) {
       return res.status(404).json({
         success: false,
         error: 'Cliente não encontrado ou inativo'
       });
+    }
+
+    let cliente = clienteExistente;
+
+    if (!cliente) {
+      // Cliente só cadastrado no marketplace: provisiona uma linha mínima
+      // em `clientes`, associada à filial "matriz" (hoje a única filial em
+      // uso), pra satisfazer a FK que `iniciar_conversa_suporte` exige.
+      const { data: matriz } = await supabase
+        .from('filiais')
+        .select('id')
+        .eq('codigo', 'matriz')
+        .maybeSingle();
+
+      // Senha aleatória e não-derivável do CNPJ — CNPJ é informação pública,
+      // então usar os próprios dígitos como senha deixaria qualquer um logar
+      // pelo login antigo (clientes/senha) só sabendo o CNPJ. Essa conta
+      // nunca deveria logar por ali mesmo (só existe pra satisfazer a FK do
+      // chat); a senha aleatória garante isso.
+      const senhaInutilizavel = crypto.randomBytes(32).toString('hex');
+      const { data: clienteProvisionado, error: provisionError } = await supabase
+        .from('clientes')
+        .insert({
+          cnpj: cliente_cnpj,
+          nome_empresa: nome_empresa || 'Cliente',
+          filial_id: matriz?.id,
+          is_active: true,
+          senha: senhaInutilizavel,
+        })
+        .select('cnpj, nome_empresa, filial_id')
+        .single();
+
+      if (provisionError || !clienteProvisionado) {
+        return res.status(500).json({
+          success: false,
+          error: 'Não foi possível registrar o cliente para iniciar o chat'
+        });
+      }
+
+      cliente = clienteProvisionado;
     }
 
     // Criar nova conversa usando a função SQL

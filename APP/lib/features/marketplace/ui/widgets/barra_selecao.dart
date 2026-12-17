@@ -11,12 +11,14 @@ class BarraSelecao extends StatelessWidget {
     required this.onCancelar,
     required this.onAcao,
     this.rotuloAcao = 'Aprovar selecionados',
+    this.onSelecionarTodas,
   });
   final int quantidade;
   final bool processando;
   final VoidCallback onCancelar;
   final VoidCallback onAcao;
   final String rotuloAcao;
+  final VoidCallback? onSelecionarTodas;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -43,6 +45,21 @@ class BarraSelecao extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (onSelecionarTodas != null) ...[
+                  const SizedBox(width: DnSpace.sm),
+                  TextButton(
+                    onPressed: processando ? null : onSelecionarTodas,
+                    style: TextButton.styleFrom(
+                      foregroundColor: DnColors.textPrimary,
+                      padding: const EdgeInsets.symmetric(horizontal: DnSpace.sm),
+                      minimumSize: const Size(0, 44),
+                    ),
+                    child: const Text(
+                      'Selecionar todas',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
+                    ),
+                  ),
+                ],
                 const SizedBox(width: DnSpace.md),
                 Expanded(
                   child: Row(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/theme/tokens.dart';
 import '../models/boleto.dart';
 import '../services/asaas_service.dart';
 import '../services/boleto_cache_service.dart';
@@ -64,7 +65,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Erro ao carregar boletos: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: DnColors.danger,
           ),
         );
       }
@@ -100,7 +101,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Boletos atualizados com sucesso'),
-            backgroundColor: Colors.green,
+            backgroundColor: DnColors.success,
           ),
         );
       }
@@ -108,7 +109,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Erro ao atualizar boletos: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: DnColors.danger,
         ),
       );
     } finally {
@@ -131,7 +132,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Teste concluído! ${boletos.length} boletos encontrados. Veja o console.'),
-          backgroundColor: Colors.blue,
+          backgroundColor: DnColors.action,
         ),
       );
     } catch (e) {
@@ -139,7 +140,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Erro no teste: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: DnColors.danger,
         ),
       );
     }
@@ -156,29 +157,30 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
         }
         
         return Scaffold(
-          backgroundColor: const Color(0xFF1A1A1A),
+          backgroundColor: DnColors.bg,
           appBar: AppBar(
-            backgroundColor: const Color(0xFF1A1A1A),
+            backgroundColor: DnColors.chrome,
             title: const Text(
               'Boletos',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              style: TextStyle(color: DnColors.textPrimary, fontWeight: FontWeight.bold),
             ),
             actions: [
               IconButton(
-                icon: const Icon(Icons.refresh, color: Colors.white),
+                icon: const Icon(Icons.refresh, color: DnColors.textPrimary),
                 onPressed: _forceRefresh,
               ),
             ],
             bottom: TabBar(
               controller: _tabController,
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.grey,
-              indicatorColor: const Color(0xFF8B5CF6),
+              labelColor: DnColors.textPrimary,
+              unselectedLabelColor: DnColors.textSecondary,
+              indicatorColor: DnColors.action,
               tabs: [
                 Tab(
                   text: 'Pendentes',
                   icon: Badge(
                     label: Text('${_pendingBoletos.length}'),
+                    backgroundColor: DnColors.action,
                     child: const Icon(Icons.schedule),
                   ),
                 ),
@@ -186,7 +188,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
                   text: 'Vencidos',
                   icon: Badge(
                     label: Text('${_overdueBoletos.length}'),
-                    backgroundColor: Colors.red,
+                    backgroundColor: DnColors.danger,
                     child: const Icon(Icons.warning),
                   ),
                 ),
@@ -194,7 +196,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
                   text: 'Pagos',
                   icon: Badge(
                     label: Text('${_paidBoletos.length}'),
-                    backgroundColor: Colors.green,
+                    backgroundColor: DnColors.success,
                     child: const Icon(Icons.check_circle),
                   ),
                 ),
@@ -204,7 +206,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
           body: _isLoading
               ? const Center(
                   child: CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF8B5CF6)),
+                    valueColor: AlwaysStoppedAnimation<Color>(DnColors.action),
                   ),
                 )
               : TabBarView(
@@ -230,13 +232,13 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
             const Icon(
               Icons.receipt_long,
               size: 64,
-              color: Colors.grey,
+              color: DnColors.textSecondary,
             ),
             const SizedBox(height: 16),
             Text(
               emptyMessage,
               style: const TextStyle(
-                color: Colors.grey,
+                color: DnColors.textSecondary,
                 fontSize: 18,
               ),
             ),
@@ -260,9 +262,10 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
 
   Widget _buildBoletoCard(Boleto boleto) {
     return Card(
-      color: const Color(0xFF2D2D2D),
+      color: DnColors.surface,
+      elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: DnColors.border)),
       child: Padding(
         padding: const EdgeInsets.all(16),
           child: Column(
@@ -289,7 +292,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
                   Text(
                     boleto.valueFormatted,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: DnColors.textPrimary,
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
@@ -301,7 +304,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
                 Text(
                   boleto.description!,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: DnColors.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w500,
                   ),
@@ -312,11 +315,11 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.calendar_today, color: Colors.grey, size: 16),
+                    const Icon(Icons.calendar_today, color: DnColors.textSecondary, size: 16),
                     const SizedBox(width: 4),
                     Text(
                       'Vence em: ${boleto.dueDateFormatted}',
-                      style: const TextStyle(color: Colors.grey),
+                      style: const TextStyle(color: DnColors.textSecondary),
                     ),
                     if (boleto.status == 'PENDING') ...[
                       const SizedBox(width: 8),
@@ -324,7 +327,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
                         const Text(
                           'VENCIDO',
                           style: TextStyle(
-                            color: Colors.red,
+                            color: DnColors.danger,
                             fontWeight: FontWeight.bold,
                           ),
                         )
@@ -332,7 +335,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
                         Text(
                           '${boleto.daysToDue} dias',
                           style: const TextStyle(
-                            color: Colors.orange,
+                            color: DnColors.warning,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -350,8 +353,8 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
                         icon: const Icon(Icons.download, size: 16),
                         label: const Text('Baixar Boleto'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF8B5CF6),
-                          foregroundColor: Colors.white,
+                          backgroundColor: DnColors.action,
+                          foregroundColor: DnColors.onAction,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -368,10 +371,11 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
                         icon: const Icon(Icons.receipt, size: 16),
                         label: const Text('Ver Fatura'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF10B981),
-                          foregroundColor: Colors.white,
+                          backgroundColor: DnColors.surfaceRaised,
+                          foregroundColor: DnColors.textPrimary,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
+                            side: const BorderSide(color: DnColors.border),
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 8),
                         ),
@@ -383,12 +387,12 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(Icons.person, color: Colors.grey, size: 16),
+                    const Icon(Icons.person, color: DnColors.textSecondary, size: 16),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         boleto.customerName!,
-                        style: const TextStyle(color: Colors.grey),
+                        style: const TextStyle(color: DnColors.textSecondary),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -404,7 +408,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
   void _showBoletoDetails(Boleto boleto) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF2D2D2D),
+      backgroundColor: DnColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -424,7 +428,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
               const Text(
                 'Detalhes do Boleto',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: DnColors.textPrimary,
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
                 ),
@@ -432,7 +436,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
               const Spacer(),
               IconButton(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close, color: Colors.grey),
+                icon: const Icon(Icons.close, color: DnColors.textSecondary),
               ),
             ],
           ),
@@ -456,8 +460,8 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
                       icon: const Icon(Icons.download),
                       label: const Text('Baixar Boleto'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF8B5CF6),
-                        foregroundColor: Colors.white,
+                        backgroundColor: DnColors.action,
+                        foregroundColor: DnColors.onAction,
                       ),
                     ),
                   ),
@@ -470,8 +474,12 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
                       icon: const Icon(Icons.receipt),
                       label: const Text('Ver Fatura'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF10B981),
-                        foregroundColor: Colors.white,
+                        backgroundColor: DnColors.surfaceRaised,
+                        foregroundColor: DnColors.textPrimary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: const BorderSide(color: DnColors.border),
+                        ),
                       ),
                     ),
                   ),
@@ -494,7 +502,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
             child: Text(
               '$label:',
               style: const TextStyle(
-                color: Colors.grey,
+                color: DnColors.textSecondary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -503,7 +511,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
             child: Text(
               value,
               style: const TextStyle(
-                color: Colors.white,
+                color: DnColors.textPrimary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -521,7 +529,7 @@ class _BoletosScreenState extends State<BoletosScreen> with TickerProviderStateM
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Não foi possível abrir o link'),
-          backgroundColor: Colors.red,
+          backgroundColor: DnColors.danger,
         ),
       );
     }

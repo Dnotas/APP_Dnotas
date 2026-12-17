@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/tokens.dart';
 import '../../data/marketplace_nomes.dart';
 
 class MarketplacePill extends StatelessWidget {
@@ -9,7 +10,7 @@ class MarketplacePill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: DnColors.action,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
@@ -17,7 +18,7 @@ class MarketplacePill extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
-            fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black,
+            fontSize: 11, fontWeight: FontWeight.w600, color: DnColors.onAction,
           ),
         ),
       );

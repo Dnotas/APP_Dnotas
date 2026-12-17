@@ -46,15 +46,6 @@ try {
   console.log('ℹ️ Notificações push funcionarão em modo simulação');
 }
 
-// Configuração dos certificados SSL
-const certPath = 'C:/CERTIFICADOSTONE'; // Pasta onde o win-acme salva os certificados
-
-const sslOptions = {
-    key: fs.readFileSync(path.join(certPath, 'api.dnotas.com.br-key.pem')),
-    cert: fs.readFileSync(path.join(certPath, 'api.dnotas.com.br-crt.pem')),
-    ca: fs.readFileSync(path.join(certPath, 'api.dnotas.com.br-chain.pem'))
-};
-
 // Configuração do Supabase
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_ANON_KEY;
@@ -534,12 +525,24 @@ app.post('/api/fcm/register', async (req, res) => {
       });
     }
 
-    // Armazenar token (em produção, salvar no banco)
     fcmTokens.set(cnpj, {
       token: fcm_token,
       platform: platform || 'unknown',
       lastUpdate: new Date().toISOString()
     });
+
+    // Persistir também em clientes.fcm_token — é de lá que o push do chat
+    // (chatPush.js) lê o token; o Map acima é só cache em memória deste
+    // processo e não é visto pelo chat.
+    const cleanCnpj = cnpj.replace(/[^\d]/g, '');
+    const { error: dbError } = await supabase
+      .from('clientes')
+      .update({ fcm_token })
+      .eq('cnpj', cleanCnpj);
+
+    if (dbError) {
+      console.error('❌ Erro ao persistir token FCM em clientes.fcm_token:', dbError);
+    }
 
     console.log(`📱 Token FCM registrado para CNPJ: ${cnpj} (${platform})`);
     console.log(`🔥 Token: ${fcm_token.substring(0, 20)}...`);
@@ -658,12 +661,30 @@ app.post('/api/fcm/test', async (req, res) => {
   }
 });
 
-// Iniciar servidor HTTPS
-https.createServer(sslOptions, app).listen(PORT, () => {
-  console.log(`🚀 Servidor rodando com HTTPS na porta ${PORT}`);
-  console.log(`📊 API de Vendas disponível em: https://api.dnotas.com.br:${PORT}/vendas_hoje`);
-  console.log(`📱 API para APP disponível em: https://api.dnotas.com.br:${PORT}/api/relatorios/vendas/:cnpj`);
-  console.log(`📋 API de Solicitações disponível em: https://api.dnotas.com.br:${PORT}/api/solicitacoes/relatorio`);
-  console.log(`👨‍💼 API Admin disponível em: https://api.dnotas.com.br:${PORT}/api/admin/solicitacoes/pendentes`);
-  console.log(`🔒 Certificados SSL carregados de: ${certPath}`);
-});
+module.exports = app;
+
+// Só sobe o servidor de verdade quando este arquivo é o entrypoint executado
+// (`node src/server.js` / `npm start`), nunca quando é `require()`-ado — isso
+// permite testar as rotas (supertest) sem ler certificado nenhum do disco nem
+// abrir uma porta real.
+if (require.main === module) {
+  // Pasta onde os certificados ficam no servidor de produção (Linux). Pode
+  // ser sobrescrita por variável de ambiente pra outros ambientes.
+  const certPath = process.env.CERT_PATH || '/opt/certificadostone';
+
+  const sslOptions = {
+    key: fs.readFileSync(path.join(certPath, 'api.dnotas.com.br-key.pem')),
+    cert: fs.readFileSync(path.join(certPath, 'api.dnotas.com.br-crt.pem')),
+    ca: fs.readFileSync(path.join(certPath, 'api.dnotas.com.br-chain.pem'))
+  };
+
+  // Iniciar servidor HTTPS
+  https.createServer(sslOptions, app).listen(PORT, () => {
+    console.log(`🚀 Servidor rodando com HTTPS na porta ${PORT}`);
+    console.log(`📊 API de Vendas disponível em: https://api.dnotas.com.br:${PORT}/vendas_hoje`);
+    console.log(`📱 API para APP disponível em: https://api.dnotas.com.br:${PORT}/api/relatorios/vendas/:cnpj`);
+    console.log(`📋 API de Solicitações disponível em: https://api.dnotas.com.br:${PORT}/api/solicitacoes/relatorio`);
+    console.log(`👨‍💼 API Admin disponível em: https://api.dnotas.com.br:${PORT}/api/admin/solicitacoes/pendentes`);
+    console.log(`🔒 Certificados SSL carregados de: ${certPath}`);
+  });
+}

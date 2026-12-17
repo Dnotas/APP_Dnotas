@@ -37,6 +37,7 @@ Duration duracaoMovimento(BuildContext context, Duration d) =>
 ButtonStyle estiloPrimario({double altura = 44}) => ElevatedButton.styleFrom(
       minimumSize: Size(0, altura),
       padding: const EdgeInsets.symmetric(horizontal: DnSpace.lg),
+      textStyle: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600),
     );
 
 ButtonStyle estiloContorno({double altura = 44, Color cor = DnColors.textSecondary}) => OutlinedButton.styleFrom(

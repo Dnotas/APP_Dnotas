@@ -47,7 +47,7 @@ class SupabaseChatRealtimeClient implements ChatRealtimeClient {
       ChannelFilter(
         event: 'INSERT',
         schema: 'public',
-        table: 'mensagens',
+        table: 'chat_messages',
         filter: 'conversa_id=eq.$conversaId',
       ),
       (payload, [ref]) => aoInserir(_registroNovo(payload)),

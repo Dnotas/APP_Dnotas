@@ -61,7 +61,7 @@ class _NotaCardState extends State<NotaCard> with SingleTickerProviderStateMixin
   Widget build(BuildContext context) {
     final n = widget.nota;
     final semMovimento = MediaQuery.disableAnimationsOf(context);
-    final raio = BorderRadius.circular(DnRadius.card);
+    final raio = BorderRadius.circular(18);
     final linhaNota = [
       'NF ${n.numero}',
       'Série ${n.serie}',
@@ -88,7 +88,7 @@ class _NotaCardState extends State<NotaCard> with SingleTickerProviderStateMixin
           n.destinatario.isEmpty ? 'Destinatário não informado' : n.destinatario,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: DnColors.textPrimary),
+          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500, color: DnColors.textPrimary),
         ),
         const SizedBox(height: 2),
         Text(linhaNota, style: MkTexto.secundario),
@@ -96,7 +96,12 @@ class _NotaCardState extends State<NotaCard> with SingleTickerProviderStateMixin
         const SizedBox(height: DnSpace.md),
         Text(
           formatarMoeda(n.valor),
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.5,
+            color: DnColors.textPrimary,
+          ),
         ),
       ],
     );
@@ -105,7 +110,7 @@ class _NotaCardState extends State<NotaCard> with SingleTickerProviderStateMixin
       animation: _pisca,
       builder: (context, child) {
         final t = _intensidade(semMovimento);
-        final corBorda = widget.selecionado ? DnColors.action : Color.lerp(Colors.transparent, DnColors.action, t)!;
+        final corBorda = widget.selecionado ? DnColors.action : Color.lerp(DnColors.border, DnColors.action, t)!;
         return Container(
           decoration: BoxDecoration(
             color: DnColors.surface,

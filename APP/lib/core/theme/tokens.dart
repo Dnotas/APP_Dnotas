@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 
+/// Paleta clara, igual ao portal web (marketplace.dnotas.com.br): fundo quase
+/// branco, cartões brancos com borda fina, preto como cor de ação/destaque.
 class DnColors {
-  static const bg = Color(0xFF121212);
-  static const surface = Color(0xFF1A1A1A);
-  /// Barra/Sheet/AppBar do tema (#1E1E1E).
-  static const chrome = Color(0xFF1E1E1E);
-  static const surfaceRaised = Color(0xFF2A2A2A);
-  static const border = Color(0xFF2A2A2A);
-  static const textPrimary = Color(0xFFFFFFFF);
-  static const textSecondary = Color(0xFF9E9E9E);
-  static const action = Color(0xFFFFFFFF);
-  static const onAction = Color(0xFF000000);
-  static const success = Color(0xFF4CAF50);
-  static const danger = Color(0xFFF44336);
-  static const warning = Color(0xFFFF9800);
+  static const bg = Color(0xFFF4F3F1);
+  static const surface = Color(0xFFFCFBFA);
+  /// Barra/Sheet/AppBar do tema — off-white suave, igual ao header do portal.
+  static const chrome = Color(0xFFFCFBFA);
+  static const surfaceRaised = Color(0xFFEFEDEA);
+  static const border = Color(0xFFE3E0DC);
+  static const textPrimary = Color(0xFF000000);
+  static const textSecondary = Color(0xFF6B7280);
+  static const action = Color(0xFF000000);
+  static const onAction = Color(0xFFFFFFFF);
+  static const success = Color(0xFF16A34A);
+  static const danger = Color(0xFFDC2626);
+  static const warning = Color(0xFFD97706);
 }
 
 class DnRadius {

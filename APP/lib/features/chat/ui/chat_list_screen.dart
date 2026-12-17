@@ -36,7 +36,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
   }
 
   Future<void> _carregarConversas() async {
-    _cnpj ??= Provider.of<AuthProvider>(context, listen: false).currentUser?.cnpj;
+    _cnpj ??= Provider.of<AuthProvider>(context, listen: false).currentCnpj;
     final cnpj = _cnpj;
     if (cnpj == null) {
       setState(() {
@@ -64,15 +64,33 @@ class _ChatListScreenState extends State<ChatListScreen> {
     _inscricao ??= _realtime.ouvirConversas('cliente_cnpj', cnpj, _aoMudarConversa);
   }
 
-  void _aoMudarConversa(Map<String, dynamic> linha) {
+  void _aoMudarConversa(Map<String, dynamic> linhaRecebida) {
     if (!mounted) return;
+    // DELETE no realtime_client 1.x só popula 'old', então 'new' chega
+    // como {} (sem 'id') — ignora em vez de inserir uma linha vazia.
+    if (linhaRecebida['id'] == null) return;
+
+    // o row cru de `chat_conversations` usa o nome de coluna da tabela
+    // (mensagens_nao_lidas_cliente); a tela usa o alias que o RPC de REST
+    // (buscar_conversas_cliente) devolve (mensagens_nao_lidas).
+    final linha = Map<String, dynamic>.from(linhaRecebida);
+    if (linha.containsKey('mensagens_nao_lidas_cliente')) {
+      linha['mensagens_nao_lidas'] = linha['mensagens_nao_lidas_cliente'];
+    }
+
     setState(() {
-      final index = _conversations.indexWhere((c) => c['id'] == linha['id']);
+      final index = _conversations.indexWhere((c) => (c as Map)['id'] == linha['id']);
       if (index >= 0) {
-        _conversations[index] = {..._conversations[index] as Map, ...linha};
+        final atual = Map<String, dynamic>.from(_conversations[index] as Map);
+        _conversations[index] = {...atual, ...linha};
       } else {
         _conversations = [linha, ..._conversations];
       }
+      _conversations.sort((a, b) {
+        final dataA = (a as Map)['ultima_mensagem_em'] ?? a['created_at'];
+        final dataB = (b as Map)['ultima_mensagem_em'] ?? b['created_at'];
+        return DateTime.parse(dataB.toString()).compareTo(DateTime.parse(dataA.toString()));
+      });
     });
   }
 
@@ -179,7 +197,59 @@ class _ChatListScreenState extends State<ChatListScreen> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: DnColors.action,
+        foregroundColor: DnColors.onAction,
+        onPressed: _abrirNovaConversa,
+        child: const Icon(Icons.add),
+      ),
     );
+  }
+
+  Future<void> _abrirNovaConversa() async {
+    final cnpj = _cnpj;
+    if (cnpj == null) return;
+
+    String? nomeEmpresa;
+    try {
+      nomeEmpresa = Provider.of<AuthProvider>(context, listen: false).currentCompanyName;
+    } catch (_) {}
+
+    try {
+      final resposta = await _api.criarConversa(cnpj: cnpj, titulo: 'Suporte', nomeEmpresa: nomeEmpresa);
+      if (!mounted) return;
+
+      if (resposta['success'] != true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Não foi possível iniciar a conversa: ${resposta['error'] ?? 'erro desconhecido'}'),
+            backgroundColor: DnColors.danger,
+          ),
+        );
+        return;
+      }
+
+      final dados = resposta['data'] as Map<String, dynamic>;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ChatConversationScreen(
+            conversationId: dados['conversa_id'].toString(),
+            title: dados['titulo']?.toString() ?? 'Suporte',
+            status: dados['status']?.toString() ?? 'aberto',
+            cnpj: _cnpj,
+            api: widget.api,
+            realtime: widget.realtime,
+          ),
+        ),
+      );
+      _refreshConversations();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Não foi possível iniciar a conversa: $e'), backgroundColor: DnColors.danger),
+      );
+    }
   }
 
   Widget _buildEmptyState() {
@@ -301,6 +371,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 conversationId: conversation['id'],
                 title: conversation['titulo'],
                 status: status,
+                cnpj: _cnpj,
+                api: widget.api,
+                realtime: widget.realtime,
               ),
             ),
           );

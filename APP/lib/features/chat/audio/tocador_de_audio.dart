@@ -6,6 +6,7 @@ abstract class TocadorDeAudio {
   Future<void> tocar(String url);
   Future<void> pausar();
   Stream<bool> get tocando;
+  void dispose();
 }
 
 class AudioplayersTocadorDeAudio implements TocadorDeAudio {
@@ -19,11 +20,15 @@ class AudioplayersTocadorDeAudio implements TocadorDeAudio {
 
   @override
   Stream<bool> get tocando => _player.onPlayerStateChanged.map((estado) => estado == PlayerState.playing);
+
+  @override
+  void dispose() => _player.dispose();
 }
 
 class FakeTocadorDeAudio implements TocadorDeAudio {
   final _controller = StreamController<bool>.broadcast();
   bool _tocando = false;
+  bool descartado = false;
 
   @override
   Future<void> tocar(String url) async {
@@ -41,4 +46,10 @@ class FakeTocadorDeAudio implements TocadorDeAudio {
   Stream<bool> get tocando => _controller.stream;
 
   bool get estaTocando => _tocando;
+
+  @override
+  void dispose() {
+    descartado = true;
+    _controller.close();
+  }
 }

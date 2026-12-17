@@ -7,6 +7,13 @@ import '../../../services/api_service.dart';
 /// `ApiServiceChatApi` delega para o `ApiService` existente (uso real).
 /// `FakeChatApi` é a implementação em memória usada pelos testes (Tasks 9 e 10).
 abstract class ChatApi {
+  Future<Map<String, dynamic>> criarConversa({
+    required String cnpj,
+    required String titulo,
+    String? descricao,
+    String? nomeEmpresa,
+  });
+
   Future<List<dynamic>> buscarConversas(String cnpj);
 
   Future<List<Map<String, dynamic>>> buscarMensagens(String conversaId);
@@ -25,6 +32,22 @@ abstract class ChatApi {
 
 /// Implementação real, delegando para o `ApiService` já existente.
 class ApiServiceChatApi implements ChatApi {
+  @override
+  Future<Map<String, dynamic>> criarConversa({
+    required String cnpj,
+    required String titulo,
+    String? descricao,
+    String? nomeEmpresa,
+  }) {
+    return ApiService.createConversation(
+      cnpj: cnpj,
+      title: titulo,
+      description: descricao ?? '',
+      priority: 'normal',
+      nomeEmpresa: nomeEmpresa,
+    );
+  }
+
   @override
   Future<List<dynamic>> buscarConversas(String cnpj) {
     return ApiService.getClientConversations(cnpj);
@@ -83,12 +106,46 @@ class MensagemEnviadaFake {
 class FakeChatApi implements ChatApi {
   final List<MensagemEnviadaFake> enviadas = [];
 
+  /// Registro em memória de cada chamada de `criarConversa`, pra testes
+  /// verificarem o que foi enviado pro backend.
+  final List<Map<String, dynamic>> conversasCriadas = [];
+
+  /// Resposta pré-programada pra próxima chamada de `criarConversa`.
+  /// Quando nula, usa a resposta padrão com `conversa_id` incremental.
+  Map<String, dynamic>? proximaConversaCriada;
+
   /// Resposta pré-programada para a próxima chamada de `enviarMensagem`.
   /// Quando nula, usa a resposta padrão com `mensagem_id` incremental.
   Map<String, dynamic>? proximaResposta;
 
   List<dynamic> conversas = [];
   Map<String, List<Map<String, dynamic>>> mensagensPorConversa = {};
+
+  @override
+  Future<Map<String, dynamic>> criarConversa({
+    required String cnpj,
+    required String titulo,
+    String? descricao,
+    String? nomeEmpresa,
+  }) async {
+    conversasCriadas.add({'cnpj': cnpj, 'titulo': titulo, 'descricao': descricao, 'nomeEmpresa': nomeEmpresa});
+
+    if (proximaConversaCriada != null) {
+      final resposta = proximaConversaCriada!;
+      proximaConversaCriada = null;
+      return resposta;
+    }
+
+    return {
+      'success': true,
+      'data': {
+        'conversa_id': 'nova-${conversasCriadas.length}',
+        'cliente_cnpj': cnpj,
+        'titulo': titulo,
+        'status': 'aberto',
+      },
+    };
+  }
 
   @override
   Future<List<dynamic>> buscarConversas(String cnpj) async {

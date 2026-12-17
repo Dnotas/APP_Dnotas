@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
@@ -59,7 +60,7 @@ class _LoginScreenState extends State<LoginScreen> with UpdateCheckerMixin {
     if (!success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(authProvider.errorMessage ?? 'Erro ao fazer login'),
+          content: Text(authProvider.errorMessage ?? 'Erro ao fazer login', style: const TextStyle(color: DnColors.onAction)),
           backgroundColor: DnColors.danger,
         ),
       );
@@ -80,24 +81,31 @@ class _LoginScreenState extends State<LoginScreen> with UpdateCheckerMixin {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(rotulo, style: const TextStyle(fontSize: 12, color: DnColors.textSecondary)),
-          const SizedBox(height: 4),
+          Text(
+            rotulo,
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: DnColors.textPrimary),
+          ),
+          const SizedBox(height: 8),
           TextFormField(
             key: ValueKey('campo_$key'),
             controller: controller,
             keyboardType: teclado,
+            keyboardAppearance: Brightness.light,
             obscureText: obscure,
             maxLength: maxLength,
             onChanged: onChanged,
-            style: const TextStyle(color: DnColors.textPrimary, fontSize: 15),
+            style: const TextStyle(color: DnColors.textPrimary, fontSize: 15, fontWeight: FontWeight.w400),
+            cursorColor: DnColors.textPrimary,
             decoration: InputDecoration(
               counterText: '',
               isDense: true,
               filled: true,
-              fillColor: DnColors.surfaceRaised,
+              fillColor: DnColors.surface,
               suffixIcon: sufixo,
               contentPadding: const EdgeInsets.symmetric(horizontal: DnSpace.md, vertical: 14),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(DnRadius.button), borderSide: BorderSide.none),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(DnRadius.button), borderSide: const BorderSide(color: DnColors.border)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(DnRadius.button), borderSide: const BorderSide(color: DnColors.border)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(DnRadius.button), borderSide: const BorderSide(color: DnColors.textPrimary, width: 1.5)),
               errorStyle: const TextStyle(color: DnColors.danger),
             ),
             validator: validator,
@@ -108,7 +116,7 @@ class _LoginScreenState extends State<LoginScreen> with UpdateCheckerMixin {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF000000),
+      backgroundColor: DnColors.bg,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -120,17 +128,26 @@ class _LoginScreenState extends State<LoginScreen> with UpdateCheckerMixin {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Center(
-                    child: Container(
-                      width: 96,
-                      height: 48,
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(DnRadius.button)),
-                      child: Image.asset('assets/images/logo_dnotas.png', fit: BoxFit.contain),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset(
+                          'assets/images/logo_dnotas.png',
+                          height: 32,
+                          fit: BoxFit.contain,
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'DNOTAS',
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 0.3, color: DnColors.textPrimary),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: DnSpace.xxl),
                   const Text(
                     'Bem-vindo de volta',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: DnColors.textPrimary),
+                    style: TextStyle(fontSize: 25, fontWeight: FontWeight.w600, letterSpacing: -0.3, color: DnColors.textPrimary),
                   ),
                   const SizedBox(height: DnSpace.xs),
                   const Text(
@@ -167,7 +184,11 @@ class _LoginScreenState extends State<LoginScreen> with UpdateCheckerMixin {
                     obscure: !_isPasswordVisible,
                     maxLength: 6,
                     sufixo: IconButton(
-                      icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off, color: DnColors.textSecondary),
+                      icon: Icon(
+                        _isPasswordVisible ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+                        size: 19,
+                        color: DnColors.textSecondary,
+                      ),
                       onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
                     ),
                     validator: (value) {
@@ -198,8 +219,8 @@ class _LoginScreenState extends State<LoginScreen> with UpdateCheckerMixin {
                     onPressed: () {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Entre em contato conosco para criar sua conta'),
-                          backgroundColor: DnColors.surfaceRaised,
+                          content: Text('Entre em contato conosco para criar sua conta', style: TextStyle(color: DnColors.onAction)),
+                          backgroundColor: DnColors.action,
                         ),
                       );
                     },

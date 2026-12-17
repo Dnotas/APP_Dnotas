@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
+import 'package:mime/mime.dart';
 import '../models/transaction_model.dart';
 import '../models/message_model.dart';
 import '../models/boleto_model.dart';
@@ -409,6 +411,7 @@ class ApiService {
     required String title,
     required String description,
     required String priority,
+    String? nomeEmpresa,
   }) async {
     try {
       final response = await http.post(
@@ -421,6 +424,7 @@ class ApiService {
           'titulo': title,
           'descricao': description,
           'prioridade': priority,
+          if (nomeEmpresa != null) 'nome_empresa': nomeEmpresa,
         }),
       );
 
@@ -476,7 +480,12 @@ class ApiService {
       request.fields['tipo_conteudo'] = tipoConteudo ?? (file != null ? 'arquivo' : 'texto');
 
       if (file != null) {
-        request.files.add(await http.MultipartFile.fromPath('arquivo', file.path));
+        final mimeType = lookupMimeType(file.path);
+        request.files.add(await http.MultipartFile.fromPath(
+          'arquivo',
+          file.path,
+          contentType: mimeType != null ? MediaType.parse(mimeType) : null,
+        ));
       }
 
       if (respondeMensagemId != null) {

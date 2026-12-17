@@ -13,10 +13,10 @@ class DevolucaoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final raio = BorderRadius.circular(DnRadius.card);
+    final raio = BorderRadius.circular(18);
     final d = devolucao;
     return Container(
-      decoration: BoxDecoration(color: DnColors.surface, borderRadius: raio),
+      decoration: BoxDecoration(color: DnColors.surface, borderRadius: raio, border: Border.all(color: DnColors.border)),
       padding: const EdgeInsets.all(DnSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -30,7 +30,7 @@ class DevolucaoCard extends StatelessWidget {
                   '#${d.idPedido}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: const TextStyle(fontSize: 12, color: DnColors.textSecondary),
                 ),
               ),
             ],
@@ -39,7 +39,7 @@ class DevolucaoCard extends StatelessWidget {
           if (d.nnf != null)
             Text(
               'NF ${d.nnf}${d.serie != null ? '/${d.serie}' : ''}',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: DnColors.textPrimary),
+              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500, color: DnColors.textPrimary),
             ),
           if (d.motivo != null) ...[
             const SizedBox(height: 4),

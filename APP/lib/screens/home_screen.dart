@@ -122,6 +122,7 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin, Widget
           conversationId: destino.conversaId,
           title: title,
           status: status,
+          cnpj: auth.currentCnpj,
         ),
       ),
     );

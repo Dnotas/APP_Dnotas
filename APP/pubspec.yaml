@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 12.1.0+13
+version: 12.1.0+14
 
 environment:
   sdk: ^3.5.4
@@ -42,7 +42,9 @@ dependencies:
   
   # Networking
   http: ^1.2.1
+  http_parser: ^4.0.2
   dio: ^5.4.3+1
+  mime: ^1.0.6
   
   # Storage
   shared_preferences: ^2.2.3
@@ -128,3 +130,17 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+dependency_overrides:
+  # record 5.2.1 trava record_linux em '>=0.5.0 <1.0.0', mas 0.7.2 (a única
+  # versão nessa faixa) implementa record_platform_interface ^1.0.2 — o
+  # resolver escolhe 1.6.0 pra platform_interface (satisfaz record/record_darwin,
+  # que pedem ^1.2.0) e isso quebra o build de release: record_linux 0.7.2
+  # não implementa os métodos novos que 1.6.0 adicionou (hasPermission/
+  # startStream), e o kernel compile falha checando essa classe mesmo o app
+  # rodando só em iOS/Android (nunca em Linux). record_linux 1.3.1 já é
+  # compatível com platform_interface ^1.5.0 (o que o resolver já escolhe);
+  # record_darwin (o que de fato roda no device) não reimplementa esses
+  # métodos, então essa troca não muda nada em runtime, só destrava a
+  # compilação.
+  record_linux: 1.3.1

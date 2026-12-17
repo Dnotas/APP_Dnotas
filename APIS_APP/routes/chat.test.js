@@ -259,3 +259,104 @@ test('envio do funcionario sem responde_mensagem_id manda p_responde_mensagem_id
     expect.objectContaining({ p_responde_mensagem_id: null })
   );
 });
+
+test('inicia conversa com cliente ja existente e ativo, sem provisionar nada', async () => {
+  const insert = jest.fn();
+  const rpc = jest.fn(async () => ({ data: 'conv-existente-1', error: null }));
+  const supabaseMock = {
+    from: (table) => {
+      if (table === 'clientes') {
+        return {
+          select: () => ({
+            eq: () => ({ maybeSingle: async () => ({ data: { cnpj: '123', nome_empresa: 'Empresa X', filial_id: 'f-1', is_active: true }, error: null }) }),
+          }),
+          insert,
+        };
+      }
+      return {};
+    },
+    rpc,
+  };
+  const app = appComChatRouter(supabaseMock);
+  const res = await request(app)
+    .post('/api/chat/conversations/start')
+    .send({ cliente_cnpj: '123', titulo: 'Suporte' });
+
+  expect(res.status).toBe(200);
+  expect(res.body.success).toBe(true);
+  expect(insert).not.toHaveBeenCalled();
+  expect(rpc).toHaveBeenCalledWith('iniciar_conversa_suporte', expect.objectContaining({ p_cliente_cnpj: '123' }));
+});
+
+test('inicia conversa com cliente so cadastrado no marketplace (sem linha em clientes): provisiona automaticamente', async () => {
+  const rpc = jest.fn(async () => ({ data: 'conv-nova-1', error: null }));
+  const insert = jest.fn(() => ({
+    select: () => ({
+      single: async () => ({ data: { cnpj: '49804475000120', nome_empresa: 'Hortifruti X', filial_id: 'matriz-id' }, error: null }),
+    }),
+  }));
+  const supabaseMock = {
+    from: (table) => {
+      if (table === 'clientes') {
+        return {
+          select: () => ({
+            eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+          }),
+          insert,
+        };
+      }
+      if (table === 'filiais') {
+        return {
+          select: () => ({
+            eq: () => ({ maybeSingle: async () => ({ data: { id: 'matriz-id' }, error: null }) }),
+          }),
+        };
+      }
+      return {};
+    },
+    rpc,
+  };
+  const app = appComChatRouter(supabaseMock);
+  const res = await request(app)
+    .post('/api/chat/conversations/start')
+    .send({ cliente_cnpj: '49804475000120', titulo: 'Suporte', nome_empresa: 'Hortifruti X' });
+
+  expect(res.status).toBe(200);
+  expect(res.body.success).toBe(true);
+  expect(insert).toHaveBeenCalledWith(
+    expect.objectContaining({ cnpj: '49804475000120', nome_empresa: 'Hortifruti X', filial_id: 'matriz-id', is_active: true })
+  );
+  expect(rpc).toHaveBeenCalledWith('iniciar_conversa_suporte', expect.objectContaining({ p_cliente_cnpj: '49804475000120' }));
+
+  // a senha provisionada nao pode ser derivavel do proprio CNPJ (publico) —
+  // senao qualquer um que soubesse o CNPJ conseguiria logar pelo login antigo
+  const chamada = insert.mock.calls[0][0];
+  expect(chamada.senha).not.toBe('498044');
+  expect(chamada.senha.length).toBeGreaterThanOrEqual(32);
+});
+
+test('cliente existe mas esta inativo: continua bloqueado, sem provisionar de novo', async () => {
+  const insert = jest.fn();
+  const supabaseMock = {
+    from: (table) => {
+      if (table === 'clientes') {
+        return {
+          select: () => ({
+            eq: () => ({ maybeSingle: async () => ({ data: { cnpj: '123', is_active: false }, error: null }) }),
+          }),
+          insert,
+        };
+      }
+      return {};
+    },
+    rpc: jest.fn(),
+  };
+  const app = appComChatRouter(supabaseMock);
+  const res = await request(app)
+    .post('/api/chat/conversations/start')
+    .send({ cliente_cnpj: '123', titulo: 'Suporte' });
+
+  expect(res.status).toBe(404);
+  expect(res.body.success).toBe(false);
+  expect(insert).not.toHaveBeenCalled();
+});

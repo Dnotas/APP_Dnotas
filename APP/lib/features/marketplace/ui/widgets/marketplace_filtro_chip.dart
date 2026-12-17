@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import '../../../../core/theme/tokens.dart';
 import '../../data/marketplace_nomes.dart';
@@ -51,7 +52,7 @@ class MarketplaceFiltroChip extends StatelessWidget {
                   ),
                 ),
               ),
-              if (ativo) const Icon(Icons.check, size: 18, color: DnColors.textPrimary),
+              if (ativo) const Icon(CupertinoIcons.checkmark_alt, size: 18, color: DnColors.textPrimary),
             ],
           ),
         ),
@@ -73,15 +74,21 @@ class MarketplaceFiltroChip extends StatelessWidget {
               height: 36,
               padding: const EdgeInsets.only(left: DnSpace.md, right: DnSpace.sm),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
+                color: DnColors.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: DnColors.border),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.white)),
+                  Text(
+                    texto,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: DnColors.textPrimary),
+                  ),
                   const SizedBox(width: 2),
-                  const Icon(Icons.expand_more, size: 16, color: Colors.white),
+                  const Icon(CupertinoIcons.chevron_down, size: 13, color: DnColors.textSecondary),
                 ],
               ),
             ),

@@ -402,5 +402,12 @@ class NotificationService {
 // Handler para mensagens em background (deve ser função top-level)
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Esse isolate roda no mesmo processo nativo do app: se o app já tiver
+  // sido lançado (ou estiver sendo lançado ao mesmo tempo), o app
+  // "[DEFAULT]" já existe e chamar initializeApp de novo lança
+  // [core/duplicate-app] — o que já aconteceu e derrubava a inicialização
+  // do Supabase em main.dart por estarem no mesmo bloco try/catch.
+  if (Firebase.apps.isEmpty) {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  }
 }

@@ -17,6 +17,7 @@ class ChatConversationScreen extends StatefulWidget {
   final String status;
   final ChatApi? api;
   final ChatRealtimeClient? realtime;
+  final String? cnpj;
 
   const ChatConversationScreen({
     super.key,
@@ -25,6 +26,7 @@ class ChatConversationScreen extends StatefulWidget {
     required this.status,
     this.api,
     this.realtime,
+    this.cnpj,
   });
 
   @override
@@ -38,11 +40,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   final ScrollController _scrollController = ScrollController();
 
   ChatInscricao? _inscricao;
+  ChatInscricao? _inscricaoConversa;
   List<Map<String, dynamic>> _messages = [];
   bool _isLoading = true;
   Map<String, dynamic>? _respondendoA;
-
-  bool get _canSendMessage => widget.status != 'finalizado';
+  late String _status = widget.status;
 
   @override
   void initState() {
@@ -50,14 +52,23 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     _carregarMensagens();
     _marcarComoLida();
     _inscricao = _realtime.ouvirMensagens(widget.conversationId, _aoInserirMensagem);
+    _inscricaoConversa = _realtime.ouvirConversas('id', widget.conversationId, _aoMudarConversa);
   }
 
   @override
   void dispose() {
     final inscricao = _inscricao;
     if (inscricao != null) _realtime.encerrar(inscricao);
+    final inscricaoConversa = _inscricaoConversa;
+    if (inscricaoConversa != null) _realtime.encerrar(inscricaoConversa);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _aoMudarConversa(Map<String, dynamic> linha) {
+    if (!mounted) return;
+    final novoStatus = linha['status']?.toString();
+    if (novoStatus != null) setState(() => _status = novoStatus);
   }
 
   Future<void> _carregarMensagens() async {
@@ -86,8 +97,20 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   void _aoInserirMensagem(Map<String, dynamic> linha) {
     if (!mounted) return;
-    final jaExiste = _messages.any((m) => m['id'] == linha['id']);
-    if (jaExiste) return;
+    final index = _messages.indexWhere((m) => m['id'] == linha['id']);
+    if (index != -1) {
+      // mesma mensagem reemitida (reconexão) ou o eco real do Realtime
+      // chegando depois do eco local otimista — substitui pelos dados reais
+      // (ex: arquivo_url relativo do servidor em vez do caminho local).
+      setState(() {
+        _messages = [
+          ..._messages.sublist(0, index),
+          linha,
+          ..._messages.sublist(index + 1),
+        ];
+      });
+      return;
+    }
     setState(() => _messages = [..._messages, linha]);
     _scrollToBottom();
   }
@@ -114,22 +137,26 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   }
 
   Future<void> _enviar({required String conteudo, File? arquivo, String? tipoConteudo}) async {
-    final cnpj = Provider.of<AuthProvider>(context, listen: false).currentUser?.cnpj;
-    if (cnpj == null) return;
+    final cnpj = widget.cnpj ?? Provider.of<AuthProvider>(context, listen: false).currentCnpj;
+    if (cnpj == null) throw Exception('CNPJ não encontrado');
 
     final respondeMensagemId = _respondendoA?['id']?.toString();
-    final resposta = await _api.enviarMensagem(
-      conversaId: widget.conversationId,
-      cnpj: cnpj,
-      conteudo: conteudo,
-      arquivo: arquivo,
-      tipoConteudo: tipoConteudo,
-      respondeMensagemId: respondeMensagemId,
-    );
+    try {
+      final resposta = await _api.enviarMensagem(
+        conversaId: widget.conversationId,
+        cnpj: cnpj,
+        conteudo: conteudo,
+        arquivo: arquivo,
+        tipoConteudo: tipoConteudo,
+        respondeMensagemId: respondeMensagemId,
+      );
 
-    if (mounted) setState(() => _respondendoA = null);
+      if (resposta['success'] != true) {
+        throw Exception(resposta['error']?.toString() ?? 'erro desconhecido');
+      }
 
-    if (resposta['success'] == true) {
+      if (mounted) setState(() => _respondendoA = null);
+
       final dados = resposta['data'];
       final mensagemId = dados is Map ? dados['mensagem_id'] : null;
       if (mensagemId != null && mounted) {
@@ -143,10 +170,13 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           'created_at': DateTime.now().toIso8601String(),
         });
       }
-    } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro ao enviar mensagem: ${resposta['error'] ?? ''}'), backgroundColor: DnColors.danger),
-      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao enviar mensagem: $e'), backgroundColor: DnColors.danger),
+        );
+      }
+      rethrow;
     }
   }
 
@@ -175,7 +205,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           children: [
             Text(widget.title, style: const TextStyle(fontSize: 16, color: DnColors.textPrimary), overflow: TextOverflow.ellipsis),
             Text(
-              _getStatusText(widget.status),
+              _getStatusText(_status),
               style: const TextStyle(fontSize: 12, color: DnColors.textSecondary),
             ),
           ],
@@ -209,16 +239,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                         },
                       ),
           ),
-          if (_canSendMessage)
-            ChatComposer(
-              gravador: _gravador,
-              mensagemRespondida: _respondendoA,
-              aoCancelarResposta: () => setState(() => _respondendoA = null),
-              aoEnviar: _enviar,
-            )
-          else
+          if (_status == 'finalizado')
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: const BoxDecoration(
                 color: DnColors.surfaceRaised,
                 border: Border(top: BorderSide(color: DnColors.border)),
@@ -226,15 +249,21 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.lock, color: DnColors.textSecondary, size: 16),
+                  Icon(Icons.info_outline, color: DnColors.textSecondary, size: 16),
                   SizedBox(width: 8),
                   Text(
-                    'Esta conversa foi finalizada',
-                    style: TextStyle(color: DnColors.textSecondary, fontStyle: FontStyle.italic),
+                    'Conversa finalizada — envie uma mensagem pra reabrir',
+                    style: TextStyle(color: DnColors.textSecondary, fontSize: 12, fontStyle: FontStyle.italic),
                   ),
                 ],
               ),
             ),
+          ChatComposer(
+            gravador: _gravador,
+            mensagemRespondida: _respondendoA,
+            aoCancelarResposta: () => setState(() => _respondendoA = null),
+            aoEnviar: _enviar,
+          ),
         ],
       ),
     );

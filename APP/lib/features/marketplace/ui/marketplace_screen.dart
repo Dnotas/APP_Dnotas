@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/nav/app_navigation.dart';
@@ -11,7 +12,10 @@ import 'devolucoes_view.dart';
 import 'emitidas_view.dart';
 import 'pendentes_view.dart';
 import 'sheets/downloads_sheet.dart';
+import 'sheets/escolher_modelo_reversa_sheet.dart';
+import 'sheets/reversa_vinculada_sheet.dart';
 import 'sheets/servico_sheet.dart';
+import 'sheets/troca_sheet.dart';
 import 'widgets/estilo.dart';
 import 'widgets/indisponivel_view.dart';
 import 'widgets/marketplace_filtro_chip.dart';
@@ -53,6 +57,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
   AbaApp? _abaAppAnterior;
   final _buscaController = TextEditingController();
   Timer? _buscaDebounce;
+  bool _buscaAberta = false;
 
   @override
   void initState() {
@@ -310,60 +315,72 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
     );
 
     final emEmitidas = _aba == MarketplaceAba.emitidas;
-    final (rotulo, chips) = switch (_aba) {
-      MarketplaceAba.pendentes => (
-          'AGUARDANDO APROVAÇÃO',
-          [PeriodoChip(dias: pend.dias, onSelecionar: pend.mudarDias)],
-        ),
-      MarketplaceAba.emitidas => (
-          'NOTAS EMITIDAS',
-          [
-            MarketplaceFiltroChip(
-              selecionado: _emitidas.marketplaceSelecionado,
-              opcoes: _emitidas.marketplaces,
-              onSelecionar: _emitidas.mudarMarketplace,
+    final acoes = emEmitidas && !_emitidas.selecionando
+        ? [
+            _BotaoIcone(
+              key: const ValueKey('alternar_busca'),
+              icone: CupertinoIcons.search,
+              ativo: _buscaAberta,
+              onToque: () => setState(() {
+                _buscaAberta = !_buscaAberta;
+                if (!_buscaAberta && _buscaController.text.isNotEmpty) {
+                  _buscaController.clear();
+                  _aoDigitarBusca('');
+                }
+              }),
             ),
             const SizedBox(width: DnSpace.xs),
-            PeriodoChip(dias: _emitidas.dias, onSelecionar: _emitidas.mudarDias),
-          ],
-        ),
-      MarketplaceAba.devolucoes => ('DEVOLUÇÕES PENDENTES', const <Widget>[]),
+            _BotaoMini(rotulo: 'Troca', onToque: () => abrirTrocaSheet(context, _emitidas, modoReversa: false)),
+            const SizedBox(width: DnSpace.xs),
+            _BotaoMini(rotulo: 'Reversa', onToque: _abrirColetaReversa),
+          ]
+        : const <Widget>[];
+    final chips = switch (_aba) {
+      MarketplaceAba.pendentes => [PeriodoChip(dias: pend.dias, onSelecionar: pend.mudarDias)],
+      MarketplaceAba.emitidas => [
+          MarketplaceFiltroChip(
+            selecionado: _emitidas.marketplaceSelecionado,
+            opcoes: _emitidas.marketplaces,
+            onSelecionar: _emitidas.mudarMarketplace,
+          ),
+          const SizedBox(width: DnSpace.xs),
+          PeriodoChip(dias: _emitidas.dias, onSelecionar: _emitidas.mudarDias),
+        ],
+      MarketplaceAba.devolucoes => const <Widget>[],
     };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         segmentos,
-        Padding(
-          padding: const EdgeInsets.fromLTRB(DnSpace.lg, DnSpace.sm, DnSpace.lg, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  rotulo,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: MkTexto.rotulo,
-                ),
-              ),
-              ...chips,
-            ],
+        if (chips.isNotEmpty || acoes.isNotEmpty)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(DnSpace.lg, DnSpace.sm, DnSpace.lg, 0),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ...acoes,
+                if (acoes.isNotEmpty && chips.isNotEmpty) const SizedBox(width: DnSpace.md),
+                ...chips,
+              ],
+            ),
           ),
-        ),
-        if (emEmitidas)
+        if (emEmitidas && _buscaAberta)
           Padding(
-            padding: const EdgeInsets.fromLTRB(DnSpace.lg, DnSpace.md, DnSpace.lg, 0),
+            padding: const EdgeInsets.fromLTRB(DnSpace.lg, DnSpace.sm, DnSpace.lg, 0),
             child: TextField(
               controller: _buscaController,
-              style: const TextStyle(color: DnColors.textPrimary, fontSize: 14),
+              autofocus: true,
+              style: const TextStyle(color: DnColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w400),
               decoration: InputDecoration(
                 hintText: 'Buscar por pedido, NNF ou ID...',
-                hintStyle: const TextStyle(color: DnColors.textSecondary, fontSize: 14),
-                prefixIcon: const Icon(Icons.search, color: DnColors.textSecondary, size: 20),
+                hintStyle: const TextStyle(color: DnColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w400),
+                prefixIcon: const Icon(CupertinoIcons.search, color: DnColors.textSecondary, size: 18),
                 filled: true,
-                fillColor: DnColors.surfaceRaised,
+                fillColor: DnColors.surface,
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
               ),
               onChanged: _aoDigitarBusca,
             ),
@@ -392,10 +409,77 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> with WidgetsBindi
     _buscaDebounce?.cancel();
     _buscaDebounce = Timer(const Duration(milliseconds: 400), () => _emitidas.mudarBusca(texto));
   }
+
+  Future<void> _abrirColetaReversa() async {
+    final ctx = context;
+    final avulsa = await escolherModeloReversa(ctx);
+    if (avulsa == null || !mounted) return;
+    if (avulsa) {
+      await abrirTrocaSheet(ctx, _emitidas, modoReversa: true);
+    } else {
+      await abrirReversaVinculadaSheet(ctx, _emitidas);
+    }
+  }
 }
 
-/// Seletor com a aparência do `TabBar` de Boletos: faixa #1E1E1E, rótulo branco e
-/// indicador branco de 2 px na aba ativa; a inativa fica em cinza.
+/// Botão compacto na mesma linha dos chips de filtro — mesma altura/raio, só texto.
+class _BotaoMini extends StatelessWidget {
+  const _BotaoMini({required this.rotulo, required this.onToque});
+  final String rotulo;
+  final VoidCallback onToque;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: DnColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: const BorderSide(color: DnColors.border),
+        ),
+        child: InkWell(
+          onTap: onToque,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            height: 36,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: DnSpace.md),
+            child: Text(
+              rotulo,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: DnColors.textPrimary),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Botão quadrado só com ícone (ex.: alternar a busca) — mesma altura dos outros chips.
+class _BotaoIcone extends StatelessWidget {
+  const _BotaoIcone({super.key, required this.icone, required this.onToque, this.ativo = false});
+  final IconData icone;
+  final bool ativo;
+  final VoidCallback onToque;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: ativo ? DnColors.action : DnColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: ativo ? DnColors.action : DnColors.border),
+        ),
+        child: InkWell(
+          onTap: onToque,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            child: Icon(icone, size: 17, color: ativo ? DnColors.onAction : DnColors.textSecondary),
+          ),
+        ),
+      );
+}
+
+/// Cápsula deslizante (estilo segmented control do iOS): fundo em `DnColors.surface`,
+/// aba ativa ganha um bloco mais claro atrás do rótulo.
 class _SeletorAbas extends StatelessWidget {
   const _SeletorAbas({
     required this.aba,
@@ -411,12 +495,20 @@ class _SeletorAbas extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         color: DnColors.chrome,
-        child: Row(
-          children: [
-            Expanded(child: _Aba(rotuloPendentes, aba == MarketplaceAba.pendentes, () => onSelecionar(MarketplaceAba.pendentes))),
-            Expanded(child: _Aba('Emitidas', aba == MarketplaceAba.emitidas, () => onSelecionar(MarketplaceAba.emitidas))),
-            Expanded(child: _Aba(rotuloDevolucoes, aba == MarketplaceAba.devolucoes, () => onSelecionar(MarketplaceAba.devolucoes))),
-          ],
+        padding: const EdgeInsets.fromLTRB(DnSpace.lg, DnSpace.sm, DnSpace.lg, DnSpace.sm),
+        child: Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: DnColors.surfaceRaised,
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Row(
+            children: [
+              Expanded(child: _Aba(rotuloPendentes, aba == MarketplaceAba.pendentes, () => onSelecionar(MarketplaceAba.pendentes))),
+              Expanded(child: _Aba('Emitidas', aba == MarketplaceAba.emitidas, () => onSelecionar(MarketplaceAba.emitidas))),
+              Expanded(child: _Aba(rotuloDevolucoes, aba == MarketplaceAba.devolucoes, () => onSelecionar(MarketplaceAba.devolucoes))),
+            ],
+          ),
         ),
       );
 }
@@ -431,22 +523,31 @@ class _Aba extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         button: true,
         selected: ativa,
-        child: InkWell(
-          onTap: onToque,
-          child: Container(
-            height: 48,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: ativa ? Colors.white : Colors.transparent, width: 2)),
-            ),
-            child: Text(
-              texto,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: ativa ? Colors.white : Colors.grey,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onToque,
+            borderRadius: BorderRadius.circular(9),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              height: 38,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: ativa ? DnColors.surface : Colors.transparent,
+                borderRadius: BorderRadius.circular(9),
+                boxShadow: ativa
+                    ? [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 4, offset: const Offset(0, 1))]
+                    : null,
+              ),
+              child: Text(
+                texto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: ativa ? FontWeight.w600 : FontWeight.w500,
+                  color: ativa ? DnColors.textPrimary : DnColors.textSecondary,
+                ),
               ),
             ),
           ),

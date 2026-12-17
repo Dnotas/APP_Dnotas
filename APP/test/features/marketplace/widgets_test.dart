@@ -287,7 +287,8 @@ void main() {
     await t.pumpWidget(wrap(NotaCard(nota: nota('aguardando_servico'), destacada: false, onToque: () {})));
     expect(find.text('Escolha o serviço'), findsOneWidget);
     await t.pumpWidget(wrap(NotaCard(nota: nota('gerando'), destacada: false, onToque: () {})));
-    expect(find.text('Gerando etiqueta…'), findsOneWidget);
+    expect(find.text('Etiqueta pronta'), findsNothing);
+    expect(find.text('Escolha o serviço'), findsNothing);
     await t.pumpWidget(wrap(NotaCard(nota: nota('nao_iniciada'), destacada: false, onToque: () {})));
     expect(find.text('Etiqueta pronta'), findsNothing);
     expect(find.textContaining('NF 447 · Série 1'), findsOneWidget);
@@ -409,8 +410,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('AGUARDANDO APROVAÇÃO'), findsOneWidget);
-    expect(find.text('Últimos 30 dias'), findsOneWidget);
+    expect(find.text('30 dias'), findsOneWidget);
 
     await t.longPress(find.text('João Souza'));
     await t.pump();
@@ -489,6 +489,8 @@ void main() {
     final repo = _RepoFalso()..notas = [nota('pronta')];
     await _irParaEmitidas(t, repo);
 
+    await t.tap(find.byKey(const ValueKey('alternar_busca')));
+    await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), '447');
     await t.pump(const Duration(milliseconds: 500));
 
@@ -733,15 +735,15 @@ void main() {
     final repo = _RepoFalso()..notas = [n1];
     await _irParaEmitidas(t, repo);
 
-    expect(find.text('🔄 Etiqueta de Troca'), findsOneWidget);
-    expect(find.text('🔁 Coleta Reversa'), findsOneWidget);
+    expect(find.text('Troca'), findsOneWidget);
+    expect(find.text('Reversa'), findsOneWidget);
     expect(find.byType(BarraSelecao), findsNothing);
 
     await t.longPress(find.text('Um'));
     await t.pump();
 
-    expect(find.text('🔄 Etiqueta de Troca'), findsNothing);
-    expect(find.text('🔁 Coleta Reversa'), findsNothing);
+    expect(find.text('Troca'), findsNothing);
+    expect(find.text('Reversa'), findsNothing);
     expect(find.byType(BarraSelecao), findsOneWidget);
   });
 
@@ -750,8 +752,8 @@ void main() {
     await _irParaEmitidas(t, repo);
 
     expect(find.text('Nenhuma nota emitida no período'), findsOneWidget);
-    expect(find.text('🔄 Etiqueta de Troca'), findsOneWidget);
-    expect(find.text('🔁 Coleta Reversa'), findsOneWidget);
+    expect(find.text('Troca'), findsOneWidget);
+    expect(find.text('Reversa'), findsOneWidget);
   });
 
   testWidgets('Emitidas: botões de troca/reversa continuam visíveis com erro no carregamento', (t) async {
@@ -759,8 +761,8 @@ void main() {
     await _irParaEmitidas(t, repo);
 
     expect(find.byType(EstadoView), findsOneWidget);
-    expect(find.text('🔄 Etiqueta de Troca'), findsOneWidget);
-    expect(find.text('🔁 Coleta Reversa'), findsOneWidget);
+    expect(find.text('Troca'), findsOneWidget);
+    expect(find.text('Reversa'), findsOneWidget);
   });
 
   testWidgets('Emitidas: sem notas mas com trocas, mostra a lista de trocas (não a mensagem de vazio)', (t) async {
@@ -777,7 +779,7 @@ void main() {
     final repo = _RepoFalso()..notas = [nota('pronta')];
     await _irParaEmitidas(t, repo);
 
-    await t.tap(find.text('🔄 Etiqueta de Troca'));
+    await t.tap(find.text('Troca'));
     await t.pumpAndSettle();
 
     expect(find.text('Etiqueta de troca'), findsOneWidget);
@@ -790,7 +792,7 @@ void main() {
     final repo = _RepoFalso()..notas = [nota('pronta')];
     await _irParaEmitidas(t, repo);
 
-    await t.tap(find.text('🔁 Coleta Reversa'));
+    await t.tap(find.text('Reversa'));
     await t.pumpAndSettle();
     expect(find.text('Reversa avulsa'), findsOneWidget);
     expect(find.text('Vincular a um envio já enviado'), findsOneWidget);
@@ -806,7 +808,7 @@ void main() {
     final repo = _RepoFalso()..notas = [nota('pronta')];
     await _irParaEmitidas(t, repo);
 
-    await t.tap(find.text('🔁 Coleta Reversa'));
+    await t.tap(find.text('Reversa'));
     await t.pumpAndSettle();
     await t.tap(find.text('Vincular a um envio já enviado'));
     await t.pumpAndSettle();
@@ -903,7 +905,7 @@ void main() {
   testWidgets('push de nota fora do período amplia para 90 dias e abre os downloads', (t) async {
     // CNPJ do push formatado: a comparação é só por dígitos
     await abrirComDestino(t, AcaoNota.downloads, soEm90Dias: true, cnpj: '12.345.678/0001-99');
-    expect(find.text('Últimos 90 dias'), findsOneWidget);
+    expect(find.text('90 dias'), findsOneWidget);
     expect(find.text('NF 447'), findsOneWidget);
     expect(find.text('Etiqueta + DANFE (10x15)'), findsOneWidget);
     expect(find.text('Nota não encontrada no período selecionado.'), findsNothing);

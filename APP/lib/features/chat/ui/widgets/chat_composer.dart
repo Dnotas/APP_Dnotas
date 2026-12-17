@@ -33,10 +33,19 @@ class _ChatComposerState extends State<ChatComposer> {
   bool _enviando = false;
 
   @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_aoMudarTexto);
+  }
+
+  @override
   void dispose() {
+    _controller.removeListener(_aoMudarTexto);
     _controller.dispose();
     super.dispose();
   }
+
+  void _aoMudarTexto() => setState(() {});
 
   Future<void> _escolherAnexo() async {
     final opcao = await showModalBottomSheet<String>(
@@ -86,19 +95,25 @@ class _ChatComposerState extends State<ChatComposer> {
 
   Future<void> _enviarTexto() async {
     if ((_controller.text.trim().isEmpty && _arquivoSelecionado == null) || _enviando) return;
-    final conteudo = _controller.text.trim();
+    final textoDigitado = _controller.text.trim();
     final arquivo = _arquivoSelecionado;
-    _controller.clear();
-    setState(() {
-      _arquivoSelecionado = null;
-      _enviando = true;
-    });
+    // conteúdo nunca pode ir vazio pro backend (ele rejeita com 400) — texto
+    // vazio só acontece quando é só anexo, então usa o nome do arquivo.
+    final conteudo = textoDigitado.isNotEmpty ? textoDigitado : arquivo!.path.split('/').last;
+    setState(() => _enviando = true);
     try {
       await widget.aoEnviar(
         conteudo: conteudo,
         arquivo: arquivo,
         tipoConteudo: arquivo != null ? 'arquivo' : 'texto',
       );
+      if (mounted) {
+        _controller.clear();
+        setState(() => _arquivoSelecionado = null);
+      }
+    } catch (_) {
+      // mantém o texto e o anexo pro usuário tentar de novo; o erro já é
+      // avisado por quem implementa aoEnviar (SnackBar na tela de conversa).
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
@@ -107,7 +122,9 @@ class _ChatComposerState extends State<ChatComposer> {
   Future<void> _enviarAudio(File arquivo) async {
     setState(() => _enviando = true);
     try {
-      await widget.aoEnviar(conteudo: '', arquivo: arquivo, tipoConteudo: 'audio');
+      await widget.aoEnviar(conteudo: '🎤 Áudio', arquivo: arquivo, tipoConteudo: 'audio');
+    } catch (_) {
+      // erro já avisado por quem implementa aoEnviar.
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
@@ -177,20 +194,23 @@ class _ChatComposerState extends State<ChatComposer> {
                 ),
               ),
               const SizedBox(width: 8),
-              if (_controller.text.trim().isEmpty && _arquivoSelecionado == null)
+              if (_enviando)
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(DnColors.action)),
+                  ),
+                )
+              else if (_controller.text.trim().isEmpty && _arquivoSelecionado == null)
                 RecordButton(gravador: widget.gravador, aoGravar: _enviarAudio)
               else
                 Container(
                   decoration: const BoxDecoration(color: DnColors.action, shape: BoxShape.circle),
                   child: IconButton(
-                    icon: _enviando
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(DnColors.onAction)),
-                          )
-                        : const Icon(Icons.send, color: DnColors.onAction),
-                    onPressed: _enviando ? null : _enviarTexto,
+                    icon: const Icon(Icons.send, color: DnColors.onAction),
+                    onPressed: _enviarTexto,
                   ),
                 ),
             ],

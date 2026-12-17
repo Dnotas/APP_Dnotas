@@ -1,5 +1,7 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../core/theme/tokens.dart';
 import '../providers/auth_provider.dart';
 
 class FilialSelector extends StatelessWidget {
@@ -21,36 +23,35 @@ class FilialSelector extends StatelessWidget {
 
         return PopupMenuButton<String>(
           icon: Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.grey[800],
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.grey[600]!),
+              color: DnColors.surfaceRaised,
+              borderRadius: BorderRadius.circular(999),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  authProvider.selectedFilial != null 
-                    ? Icons.store 
-                    : Icons.business,
-                  color: Colors.white,
-                  size: 16,
+                  authProvider.selectedFilial != null
+                      ? CupertinoIcons.bag_fill
+                      : CupertinoIcons.building_2_fill,
+                  color: DnColors.textPrimary,
+                  size: 15,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 6),
                 Text(
                   authProvider.selectedFilial != null ? 'Filial' : 'Matriz',
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+                    color: DnColors.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(width: 2),
                 Icon(
-                  hasFiliais ? Icons.keyboard_arrow_down : Icons.info_outline,
-                  color: Colors.white,
-                  size: 14,
+                  hasFiliais ? CupertinoIcons.chevron_down : CupertinoIcons.info,
+                  color: DnColors.textSecondary,
+                  size: 13,
                 ),
               ],
             ),
@@ -63,8 +64,11 @@ class FilialSelector extends StatelessWidget {
               // Mostrar debug das filiais
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Debug: ${user.filiais?.length ?? 0} filiais carregadas\nFiliais: ${user.filiais?.toString() ?? "null"}'),
-                  backgroundColor: Colors.blue,
+                  content: Text(
+                    'Debug: ${user.filiais?.length ?? 0} filiais carregadas\nFiliais: ${user.filiais?.toString() ?? "null"}',
+                    style: const TextStyle(color: DnColors.onAction),
+                  ),
+                  backgroundColor: DnColors.action,
                   duration: const Duration(seconds: 4),
                 ),
               );
@@ -85,12 +89,13 @@ class FilialSelector extends StatelessWidget {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  value == 'matriz' 
-                    ? 'Trocado para Matriz' 
+                  value == 'matriz'
+                    ? 'Trocado para Matriz'
                     : 'Trocado para ${user.filiais!.firstWhere((f) => f['cnpj'] == value)['nome']}',
+                  style: const TextStyle(color: DnColors.onAction),
                 ),
                 duration: const Duration(seconds: 2),
-                backgroundColor: Colors.green,
+                backgroundColor: DnColors.success,
               ),
             );
           },
@@ -100,19 +105,15 @@ class FilialSelector extends StatelessWidget {
               value: 'matriz',
               child: Container(
                 decoration: BoxDecoration(
-                  color: authProvider.selectedFilial == null 
-                    ? Colors.blue.withOpacity(0.1) 
-                    : null,
+                  color: authProvider.selectedFilial == null ? DnColors.surfaceRaised : null,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                 child: Row(
                   children: [
                     Icon(
-                      Icons.business,
-                      color: authProvider.selectedFilial == null 
-                        ? Colors.blue 
-                        : Colors.grey[600],
+                      CupertinoIcons.building_2_fill,
+                      color: authProvider.selectedFilial == null ? DnColors.textPrimary : DnColors.textSecondary,
                       size: 20,
                     ),
                     const SizedBox(width: 12),
@@ -124,28 +125,19 @@ class FilialSelector extends StatelessWidget {
                             'Matriz',
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
-                              color: authProvider.selectedFilial == null 
-                                ? Colors.blue 
-                                : Colors.black87,
+                              color: authProvider.selectedFilial == null ? DnColors.textPrimary : DnColors.textSecondary,
                             ),
                           ),
                           Text(
                             user.nomeEmpresa ?? 'Empresa',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey[600],
-                            ),
+                            style: const TextStyle(fontSize: 12, color: DnColors.textSecondary),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
                     ),
                     if (authProvider.selectedFilial == null)
-                      const Icon(
-                        Icons.check,
-                        color: Colors.blue,
-                        size: 18,
-                      ),
+                      const Icon(CupertinoIcons.checkmark_alt, color: DnColors.textPrimary, size: 18),
                   ],
                 ),
               ),
@@ -164,19 +156,15 @@ class FilialSelector extends StatelessWidget {
                 value: filial['cnpj'],
                 child: Container(
                   decoration: BoxDecoration(
-                    color: isSelected 
-                      ? Colors.blue.withOpacity(0.1) 
-                      : null,
+                    color: isSelected ? DnColors.surfaceRaised : null,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                   child: Row(
                     children: [
                       Icon(
-                        Icons.store,
-                        color: isSelected 
-                          ? Colors.blue 
-                          : Colors.grey[600],
+                        CupertinoIcons.bag_fill,
+                        color: isSelected ? DnColors.textPrimary : DnColors.textSecondary,
                         size: 20,
                       ),
                       const SizedBox(width: 12),
@@ -188,34 +176,25 @@ class FilialSelector extends StatelessWidget {
                               filial['nome'] ?? 'Filial',
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
-                                color: isSelected 
-                                  ? Colors.blue 
-                                  : Colors.black87,
+                                color: isSelected ? DnColors.textPrimary : DnColors.textSecondary,
                               ),
                             ),
                             Text(
                               _formatCnpj(filial['cnpj'] ?? ''),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey[600],
-                              ),
+                              style: const TextStyle(fontSize: 12, color: DnColors.textSecondary),
                             ),
                           ],
                         ),
                       ),
                       if (isSelected)
-                        const Icon(
-                          Icons.check,
-                          color: Colors.blue,
-                          size: 18,
-                        ),
+                        const Icon(CupertinoIcons.checkmark_alt, color: DnColors.textPrimary, size: 18),
                     ],
                   ),
                 ),
               );
             }).toList(),
             ],
-            
+
             // Se não tem filiais, mostra opção informativa
             if (!hasFiliais)
               PopupMenuItem(
@@ -224,15 +203,12 @@ class FilialSelector extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                   child: Row(
                     children: [
-                      const Icon(Icons.info, color: Colors.grey, size: 20),
+                      const Icon(CupertinoIcons.info, color: DnColors.textSecondary, size: 20),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'Nenhuma filial cadastrada',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[600],
-                          ),
+                          style: const TextStyle(fontSize: 12, color: DnColors.textSecondary),
                         ),
                       ),
                     ],

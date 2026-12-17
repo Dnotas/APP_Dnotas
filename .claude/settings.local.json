@@ -56,7 +56,10 @@
       "WebFetch(domain:docs.asaas.com)",
       "Bash(echo:*)",
       "Bash(keytool:*)",
-      "Bash(sips:*)"
+      "Bash(sips:*)",
+      "Bash(grep:*)",
+      "Bash(sed:*)",
+      "WebFetch(domain:developer.android.com)"
     ],
     "deny": [],
     "ask": []

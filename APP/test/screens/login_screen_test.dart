@@ -4,7 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:dnotas_app/core/theme/tokens.dart';
 import 'package:dnotas_app/providers/auth_provider.dart';
+import 'package:dnotas_app/core/storage/key_value_store.dart';
 import 'package:dnotas_app/features/marketplace/data/nfe_market_api.dart';
 import 'package:dnotas_app/screens/login_screen.dart';
 import '../features/marketplace/fake_adapter.dart';
@@ -67,7 +69,7 @@ void main() {
           'token': 't',
           'empresa': {'cnpj': cnpj, 'razaoSocial': 'Ana LTDA', 'fantasia': 'Loja da Ana', 'email': 'a@a.com'},
         }));
-    final auth = AuthProvider(nfeMarketApi: NfeMarketApi(dio: Dio()..httpClientAdapter = a));
+    final auth = AuthProvider(nfeMarketApi: NfeMarketApi(dio: Dio()..httpClientAdapter = a), sessaoStore: MemoryKeyValueStore());
     await t.pumpWidget(montarRaiz(auth));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const ValueKey('campo_cnpj')), cnpj);
@@ -80,7 +82,7 @@ void main() {
 
   testWidgets('tela de login: senha errada mostra a mensagem de erro sem navegar', (t) async {
     final a = FakeAdapter((r) => respJson(401, {'error': 'CNPJ ou senha incorretos.'}));
-    final auth = AuthProvider(nfeMarketApi: NfeMarketApi(dio: Dio()..httpClientAdapter = a));
+    final auth = AuthProvider(nfeMarketApi: NfeMarketApi(dio: Dio()..httpClientAdapter = a), sessaoStore: MemoryKeyValueStore());
     await t.pumpWidget(montar(auth));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const ValueKey('campo_cnpj')), cnpj);
@@ -91,18 +93,18 @@ void main() {
     expect(find.text('HOME'), findsNothing);
   });
 
-  testWidgets('tela de login: fundo é preto absoluto', (t) async {
-    final auth = AuthProvider(nfeMarketApi: NfeMarketApi(dio: Dio()..httpClientAdapter = FakeAdapter((r) => respJson(401, {}))));
+  testWidgets('tela de login: fundo bate com o tema claro do portal', (t) async {
+    final auth = AuthProvider(nfeMarketApi: NfeMarketApi(dio: Dio()..httpClientAdapter = FakeAdapter((r) => respJson(401, {}))), sessaoStore: MemoryKeyValueStore());
     await t.pumpWidget(montar(auth));
     await t.pumpAndSettle();
     final scaffold = t.widget<Scaffold>(find.byType(Scaffold).first);
-    expect(scaffold.backgroundColor, const Color(0xFF000000));
+    expect(scaffold.backgroundColor, DnColors.bg);
   });
 
   testWidgets('tela de login: um toque em voo não dispara uma segunda chamada', (t) async {
     final gate = Completer<ResponseBody>();
     final adapter = _GateAdapter(gate);
-    final auth = AuthProvider(nfeMarketApi: NfeMarketApi(dio: Dio()..httpClientAdapter = adapter));
+    final auth = AuthProvider(nfeMarketApi: NfeMarketApi(dio: Dio()..httpClientAdapter = adapter), sessaoStore: MemoryKeyValueStore());
     await t.pumpWidget(montar(auth));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const ValueKey('campo_cnpj')), cnpj);
@@ -124,7 +126,7 @@ void main() {
     // (como numa rede real) — um FakeAdapter síncrono resolve rápido demais
     // pra expor o bug: a raiz nunca chega a pintar o frame de "carregando".
     final gate = Completer<ResponseBody>();
-    final auth = AuthProvider(nfeMarketApi: NfeMarketApi(dio: Dio()..httpClientAdapter = _GateAdapter(gate)));
+    final auth = AuthProvider(nfeMarketApi: NfeMarketApi(dio: Dio()..httpClientAdapter = _GateAdapter(gate)), sessaoStore: MemoryKeyValueStore());
     await t.pumpWidget(montarRaiz(auth));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const ValueKey('campo_cnpj')), cnpj);

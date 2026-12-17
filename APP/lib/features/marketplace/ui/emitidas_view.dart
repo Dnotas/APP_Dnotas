@@ -8,10 +8,7 @@ import '../state/emitidas_controller.dart';
 import '../state/pendentes_controller.dart' show CargaEstado, mensagemDe;
 import 'compartilhar.dart';
 import 'sheets/downloads_sheet.dart';
-import 'sheets/escolher_modelo_reversa_sheet.dart';
 import 'sheets/pacote_sheet.dart';
-import 'sheets/reversa_vinculada_sheet.dart';
-import 'sheets/troca_sheet.dart';
 import 'widgets/barra_selecao.dart';
 import 'widgets/estado_view.dart';
 import 'widgets/estilo.dart';
@@ -109,46 +106,38 @@ class _EmitidasViewState extends State<EmitidasView> {
             _ => const SizedBox.shrink(),
           };
 
-    // A fileira de ações (ou a BarraSelecao) fica fora do switch acima: elas
-    // precisam aparecer mesmo sem nenhuma nota no período (lista vazia) ou com
-    // erro no carregamento, já que trocas/coletas reversas não dependem de notas.
     return PopScope(
       canPop: !c.selecionando,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !c.imprimindoLote) c.sairSelecao();
       },
-      child: Column(
+      child: Stack(
         children: [
-          Expanded(child: conteudo),
-          if (c.selecionando)
-            BarraSelecao(
-              quantidade: c.selecionados.length,
-              processando: c.imprimindoLote,
-              rotuloAcao: 'Imprimir selecionadas',
-              onCancelar: c.sairSelecao,
-              onAcao: () => _imprimirSelecionadas(c),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.fromLTRB(DnSpace.lg, DnSpace.sm, DnSpace.lg, DnSpace.lg),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: estiloContorno(),
-                      onPressed: () => abrirTrocaSheet(context, c, modoReversa: false),
-                      child: const Text('🔄 Etiqueta de Troca'),
-                    ),
-                  ),
-                  const SizedBox(width: DnSpace.sm),
-                  Expanded(
-                    child: OutlinedButton(
-                      style: estiloContorno(),
-                      onPressed: () => _abrirColetaReversa(c),
-                      child: const Text('🔁 Coleta Reversa'),
-                    ),
-                  ),
-                ],
+          Column(
+            children: [
+              Expanded(child: conteudo),
+              if (c.selecionando)
+                BarraSelecao(
+                  quantidade: c.selecionados.length,
+                  processando: c.imprimindoLote,
+                  rotuloAcao: 'Imprimir selecionadas',
+                  onCancelar: c.sairSelecao,
+                  onAcao: () => _imprimirSelecionadas(c),
+                  onSelecionarTodas: c.selecionarTodas,
+                ),
+            ],
+          ),
+          if (!c.selecionando && (c.estado == CargaEstado.pronto || manterLista))
+            Positioned(
+              right: DnSpace.lg,
+              bottom: DnSpace.lg,
+              child: FloatingActionButton.extended(
+                heroTag: 'selecionar_varias_emitidas',
+                onPressed: c.ativarSelecao,
+                backgroundColor: DnColors.action,
+                foregroundColor: DnColors.onAction,
+                icon: const Icon(Icons.checklist),
+                label: const Text('Selecionar várias'),
               ),
             ),
         ],
@@ -158,17 +147,6 @@ class _EmitidasViewState extends State<EmitidasView> {
 
   Future<void> _imprimirSelecionadas(EmitidasController c) async {
     await abrirPacoteSheet(context, c);
-  }
-
-  Future<void> _abrirColetaReversa(EmitidasController c) async {
-    final ctx = context;
-    final avulsa = await escolherModeloReversa(ctx);
-    if (avulsa == null || !mounted) return;
-    if (avulsa) {
-      await abrirTrocaSheet(ctx, c, modoReversa: true);
-    } else {
-      await abrirReversaVinculadaSheet(ctx, c);
-    }
   }
 
   Future<void> _baixarTroca(EmitidasController c, TrocaEnvio troca) async {

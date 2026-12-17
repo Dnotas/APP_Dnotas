@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:provider/provider.dart';
+import '../core/theme/tokens.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_service.dart';
 
@@ -37,21 +38,21 @@ class _CalendarReportScreenState extends State<CalendarReportScreen> {
             margin: const EdgeInsets.all(16),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFF2A2A2A),
+              color: DnColors.surfaceRaised,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade800),
+              border: Border.all(color: DnColors.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.info_outline, color: Colors.blue, size: 20),
+                    const Icon(Icons.info_outline, color: DnColors.textPrimary, size: 20),
                     const SizedBox(width: 8),
                     const Text(
                       'Como solicitar',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: DnColors.textPrimary,
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                       ),
@@ -62,7 +63,7 @@ class _CalendarReportScreenState extends State<CalendarReportScreen> {
                 const Text(
                   '• Para um dia específico: toque na data\n• Para um período: toque em "Período" e selecione início e fim',
                   style: TextStyle(
-                    color: Colors.grey,
+                    color: DnColors.textSecondary,
                     fontSize: 12,
                   ),
                 ),
@@ -85,10 +86,12 @@ class _CalendarReportScreenState extends State<CalendarReportScreen> {
                       });
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _rangeSelectionMode == RangeSelectionMode.toggledOff 
-                          ? Colors.blue 
-                          : const Color(0xFF1A1A1A),
-                      foregroundColor: Colors.white,
+                      backgroundColor: _rangeSelectionMode == RangeSelectionMode.toggledOff
+                          ? DnColors.action
+                          : DnColors.surfaceRaised,
+                      foregroundColor: _rangeSelectionMode == RangeSelectionMode.toggledOff
+                          ? DnColors.onAction
+                          : DnColors.textPrimary,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -106,10 +109,12 @@ class _CalendarReportScreenState extends State<CalendarReportScreen> {
                       });
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _rangeSelectionMode == RangeSelectionMode.toggledOn 
-                          ? Colors.blue 
-                          : const Color(0xFF1A1A1A),
-                      foregroundColor: Colors.white,
+                      backgroundColor: _rangeSelectionMode == RangeSelectionMode.toggledOn
+                          ? DnColors.action
+                          : DnColors.surfaceRaised,
+                      foregroundColor: _rangeSelectionMode == RangeSelectionMode.toggledOn
+                          ? DnColors.onAction
+                          : DnColors.textPrimary,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -128,9 +133,9 @@ class _CalendarReportScreenState extends State<CalendarReportScreen> {
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: const Color(0xFF2A2A2A),
+                color: DnColors.surfaceRaised,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey.shade800),
+                border: Border.all(color: DnColors.border),
               ),
               child: TableCalendar<DateTime>(
                 firstDay: DateTime.utc(2020, 1, 1),
@@ -181,54 +186,54 @@ class _CalendarReportScreenState extends State<CalendarReportScreen> {
                 // Estilo
                 calendarStyle: CalendarStyle(
                   outsideDaysVisible: false,
-                  weekendTextStyle: const TextStyle(color: Colors.white70),
-                  defaultTextStyle: const TextStyle(color: Colors.white),
-                  todayTextStyle: const TextStyle(color: Colors.white),
-                  selectedTextStyle: const TextStyle(color: Colors.white),
+                  weekendTextStyle: const TextStyle(color: DnColors.textSecondary),
+                  defaultTextStyle: const TextStyle(color: DnColors.textPrimary),
+                  todayTextStyle: const TextStyle(color: DnColors.onAction),
+                  selectedTextStyle: const TextStyle(color: DnColors.onAction),
                   todayDecoration: const BoxDecoration(
-                    color: Colors.orange,
+                    color: DnColors.warning,
                     shape: BoxShape.circle,
                   ),
                   selectedDecoration: const BoxDecoration(
-                    color: Colors.blue,
+                    color: DnColors.action,
                     shape: BoxShape.circle,
                   ),
                   rangeStartDecoration: const BoxDecoration(
-                    color: Colors.blue,
+                    color: DnColors.action,
                     shape: BoxShape.circle,
                   ),
                   rangeEndDecoration: const BoxDecoration(
-                    color: Colors.blue,
+                    color: DnColors.action,
                     shape: BoxShape.circle,
                   ),
                   withinRangeDecoration: BoxDecoration(
-                    color: Colors.blue.withOpacity(0.3),
+                    color: DnColors.action.withOpacity(0.15),
                     shape: BoxShape.circle,
                   ),
-                  rangeHighlightColor: Colors.blue,
+                  rangeHighlightColor: DnColors.surfaceRaised,
                 ),
-                
+
                 headerStyle: const HeaderStyle(
                   formatButtonVisible: false,
                   titleCentered: true,
                   titleTextStyle: TextStyle(
-                    color: Colors.white,
+                    color: DnColors.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
                   leftChevronIcon: Icon(
                     Icons.chevron_left,
-                    color: Colors.white,
+                    color: DnColors.textPrimary,
                   ),
                   rightChevronIcon: Icon(
                     Icons.chevron_right,
-                    color: Colors.white,
+                    color: DnColors.textPrimary,
                   ),
                 ),
-                
+
                 daysOfWeekStyle: const DaysOfWeekStyle(
-                  weekdayStyle: TextStyle(color: Colors.white70),
-                  weekendStyle: TextStyle(color: Colors.white70),
+                  weekdayStyle: TextStyle(color: DnColors.textSecondary),
+                  weekendStyle: TextStyle(color: DnColors.textSecondary),
                 ),
               ),
             ),
@@ -239,7 +244,7 @@ class _CalendarReportScreenState extends State<CalendarReportScreen> {
             margin: const EdgeInsets.all(16),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFF1A1A1A),
+              color: DnColors.surfaceRaised,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
@@ -248,7 +253,7 @@ class _CalendarReportScreenState extends State<CalendarReportScreen> {
                 const Text(
                   'Seleção atual:',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: DnColors.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                   ),
@@ -257,7 +262,7 @@ class _CalendarReportScreenState extends State<CalendarReportScreen> {
                 Text(
                   _getSelectionText(),
                   style: const TextStyle(
-                    color: Colors.grey,
+                    color: DnColors.textSecondary,
                     fontSize: 12,
                   ),
                 ),
@@ -272,8 +277,8 @@ class _CalendarReportScreenState extends State<CalendarReportScreen> {
             child: ElevatedButton(
               onPressed: _canRequestReport() ? _requestReport : null,
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue,
-                foregroundColor: Colors.white,
+                backgroundColor: DnColors.action,
+                foregroundColor: DnColors.onAction,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -285,7 +290,7 @@ class _CalendarReportScreenState extends State<CalendarReportScreen> {
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                        valueColor: AlwaysStoppedAnimation<Color>(DnColors.onAction),
                       ),
                     )
                   : const Text(
@@ -369,7 +374,7 @@ class _CalendarReportScreenState extends State<CalendarReportScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Relatório solicitado com sucesso! Aguarde o processamento.'),
-              backgroundColor: Colors.green,
+              backgroundColor: DnColors.success,
             ),
           );
           Navigator.pop(context, true); // Retorna true para indicar que houve solicitação
@@ -382,7 +387,7 @@ class _CalendarReportScreenState extends State<CalendarReportScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Erro ao solicitar relatório: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: DnColors.danger,
           ),
         );
       }

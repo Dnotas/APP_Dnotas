@@ -23,7 +23,7 @@ class MarketplaceDestino {
 }
 
 class AppNavigation extends ChangeNotifier {
-  AbaApp aba = AbaApp.marketplace;
+  AbaApp aba = AbaApp.relatorios;
   MarketplaceDestino? destinoPendente;
 
   void irPara(AbaApp a) {

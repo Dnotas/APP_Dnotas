@@ -10,13 +10,10 @@ class StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (status) {
       EtiquetaStatus.pronta => const _Selo(indicador: _Ponto(DnColors.success), texto: 'Etiqueta pronta'),
-      EtiquetaStatus.gerando => const _Selo(
-          indicador: SizedBox(
-            width: 12, height: 12,
-            child: CircularProgressIndicator(strokeWidth: 2, color: DnColors.textSecondary),
-          ),
-          texto: 'Gerando etiqueta…',
-        ),
+      // "Gerando" é só o instante entre o pedido e a resposta do serviço de postagem —
+      // o app não tem como saber quando o status real muda sem recarregar a lista, e
+      // deixar esse selo fixo na tela passa a impressão (errada) de que travou.
+      EtiquetaStatus.gerando => const SizedBox.shrink(),
       EtiquetaStatus.aguardandoServico => const _Selo(indicador: _Ponto(DnColors.warning), texto: 'Escolha o serviço'),
       EtiquetaStatus.naoIniciada => const SizedBox.shrink(),
     };

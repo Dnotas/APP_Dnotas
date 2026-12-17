@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 
 import '../../../../core/theme/tokens.dart';
@@ -15,13 +17,31 @@ class AudioMessagePlayer extends StatefulWidget {
 
 class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
   bool _tocando = false;
+  StreamSubscription<bool>? _subscricao;
 
   @override
   void initState() {
     super.initState();
-    widget.tocador.tocando.listen((tocando) {
+    _escutar();
+  }
+
+  @override
+  void didUpdateWidget(AudioMessagePlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tocador != widget.tocador) _escutar();
+  }
+
+  void _escutar() {
+    _subscricao?.cancel();
+    _subscricao = widget.tocador.tocando.listen((tocando) {
       if (mounted) setState(() => _tocando = tocando);
     });
+  }
+
+  @override
+  void dispose() {
+    _subscricao?.cancel();
+    super.dispose();
   }
 
   Future<void> _alternar() async {

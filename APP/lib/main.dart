@@ -20,20 +20,34 @@ import 'features/marketplace/data/nfe_market_api.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  // Firebase e Supabase são independentes: uma falha num não pode impedir o
+  // outro de inicializar (já aconteceu de um erro no Firebase, ex:
+  // [core/duplicate-app], abortar o bloco antes de chegar no Supabase,
+  // deixando o app inteiro sem Supabase — e por tabela, sem Realtime do chat
+  // nem busca de chaves Asaas — silenciosamente).
   try {
-    // Inicializar Firebase primeiro
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    // O handler de push em background (notification_service.dart) roda num
+    // isolate que compartilha o mesmo processo nativo e pode já ter
+    // inicializado o Firebase antes desse main() rodar — por isso o guard.
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    }
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-    
-    // Inicializar Supabase
-    await SupabaseService.initialize();
-    
-    print('✅ Inicialização completa');
+    print('✅ Firebase inicializado');
   } catch (e) {
-    print('❌ Erro na inicialização: $e');
-    // Continue mesmo com erros de inicialização
+    print('❌ Erro na inicialização do Firebase: $e');
+    // Continue mesmo com erro: o app funciona sem notificações push.
+  }
+
+  try {
+    await SupabaseService.initialize();
+    print('✅ Supabase inicializado');
+  } catch (e) {
+    print('❌ Erro na inicialização do Supabase: $e');
+    // Continue mesmo com erro: as telas que dependem do Supabase mostram
+    // seus próprios erros em vez de travar o app inteiro.
   }
   
   runApp(const DNotasApp());

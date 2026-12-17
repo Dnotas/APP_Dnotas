@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/supabase_service.dart';
@@ -7,8 +8,14 @@ import '../services/boleto_notification_service.dart';
 import '../services/webhook_service.dart';
 import '../config/webhook_config.dart';
 import '../models/user_model.dart';
+import '../core/storage/key_value_store.dart';
 import '../features/marketplace/marketplace_dispositivo.dart';
 import '../features/marketplace/data/nfe_market_api.dart';
+
+/// Chave onde a sessão do login direto via NFE_MARKET fica guardada — sem
+/// isso, derrubar o app (ou o iOS matar em segundo plano) sempre voltava
+/// pro login, mesmo com o CNPJ/senha corretos na última vez.
+const _chaveSessaoNfeMarket = 'nfe_market_sessao_principal';
 
 class AuthProvider with ChangeNotifier implements AuthDestino {
   UserModel? _currentUser;
@@ -47,24 +54,33 @@ class AuthProvider with ChangeNotifier implements AuthDestino {
     return _currentUser?.nomeEmpresa;
   }
 
-  AuthProvider({NfeMarketApi? nfeMarketApi}) : _nfeMarketApi = nfeMarketApi ?? NfeMarketApi() {
+  AuthProvider({NfeMarketApi? nfeMarketApi, KeyValueStore? sessaoStore})
+      : _nfeMarketApi = nfeMarketApi ?? NfeMarketApi(),
+        _sessaoStore = sessaoStore ?? SecureKeyValueStore() {
     _initialize();
   }
   final NfeMarketApi _nfeMarketApi;
+  final KeyValueStore _sessaoStore;
 
   Future<void> _initialize() async {
     try {
       print('🔄 Inicializando AuthProvider...');
-      
+
       // Aguardar um pouco para garantir que Supabase foi inicializado
       await Future.delayed(const Duration(milliseconds: 100));
-      
+
       // Verificar se há um usuário logado
       if (SupabaseService.isAuthenticated) {
         _currentUser = await SupabaseService.getCurrentUserData();
         print('✅ Usuário recuperado: ${_currentUser?.nomeEmpresa}');
       } else {
-        print('ℹ️ Nenhum usuário logado');
+        // Sem sessão Supabase: tenta restaurar o login direto via NFE_MARKET
+        // (senão, fechar o app ou o iOS matar em segundo plano sempre
+        // devolvia pro login, mesmo logo depois de entrar certinho).
+        _currentUser = await _restaurarSessaoNfeMarket();
+        print(_currentUser != null
+            ? '✅ Sessão NFE_MARKET restaurada: ${_currentUser?.nomeEmpresa}'
+            : 'ℹ️ Nenhum usuário logado');
       }
     } catch (e) {
       print('❌ Erro ao inicializar AuthProvider: $e');
@@ -75,6 +91,32 @@ class AuthProvider with ChangeNotifier implements AuthDestino {
       notifyListeners();
     }
   }
+
+  Future<UserModel?> _restaurarSessaoNfeMarket() async {
+    try {
+      final json = await _sessaoStore.read(_chaveSessaoNfeMarket);
+      if (json == null) return null;
+      final m = Map<String, dynamic>.from(jsonDecode(json) as Map);
+      return UserModel(
+        id: m['cnpj'] as String,
+        cnpj: m['cnpj'] as String,
+        nomeEmpresa: m['nomeEmpresa'] as String,
+        email: m['email'] as String?,
+        filialId: '',
+        createdAt: DateTime.now(),
+      );
+    } catch (_) {
+      // sessão guardada corrompida/incompleta: trata como se não houvesse
+      return null;
+    }
+  }
+
+  Future<void> _salvarSessaoNfeMarket(UserModel u) =>
+      _sessaoStore.write(_chaveSessaoNfeMarket, jsonEncode({
+        'cnpj': u.cnpj,
+        'nomeEmpresa': u.nomeEmpresa,
+        'email': u.email,
+      }));
 
   Future<bool> signIn({
     required String cnpj,
@@ -145,6 +187,7 @@ class AuthProvider with ChangeNotifier implements AuthDestino {
         filialId: '',
         createdAt: DateTime.now(),
       );
+      await _salvarSessaoNfeMarket(_currentUser!);
       _entrando = false;
       notifyListeners();
       return true;
@@ -203,6 +246,7 @@ class AuthProvider with ChangeNotifier implements AuthDestino {
       BoletoNotificationService.stopPeriodicCheck();
       
       await SupabaseService.signOut();
+      await _sessaoStore.delete(_chaveSessaoNfeMarket);
       _currentUser = null;
       _selectedFilial = null;
       notifyListeners();

@@ -29,7 +29,7 @@ class PedidoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final raio = BorderRadius.circular(DnRadius.card);
+    final raio = BorderRadius.circular(18);
     final dur = duracaoMovimento(context, const Duration(milliseconds: 150));
     final qtd = _qtdItens;
     final extras = pedido.itensDetalhe.length - 3;
@@ -46,7 +46,7 @@ class PedidoCard extends StatelessWidget {
                 '#${pedido.id}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: const TextStyle(fontSize: 12, color: DnColors.textSecondary),
               ),
             ),
           ],
@@ -60,7 +60,7 @@ class PedidoCard extends StatelessWidget {
           pedido.comprador.isEmpty ? 'Comprador não informado' : pedido.comprador,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: DnColors.textPrimary),
+          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500, color: DnColors.textPrimary),
         ),
         if (pedido.data != null) ...[
           const SizedBox(height: 2),
@@ -73,7 +73,7 @@ class PedidoCard extends StatelessWidget {
           children: [
             Text(
               formatarMoeda(pedido.valor),
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: DnColors.textPrimary),
             ),
             Flexible(
               child: Text(
@@ -124,7 +124,7 @@ class PedidoCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: DnColors.surface,
           borderRadius: raio,
-          border: Border.all(color: selecionado ? DnColors.action : Colors.transparent, width: 1.5),
+          border: Border.all(color: selecionado ? DnColors.action : DnColors.border, width: 1.5),
         ),
         child: Material(
           color: Colors.transparent,
@@ -168,14 +168,14 @@ class _Chip extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 160),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.1),
+          color: DnColors.surfaceRaised,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
           texto,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 12, color: Colors.white),
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: DnColors.textPrimary),
         ),
       );
 }

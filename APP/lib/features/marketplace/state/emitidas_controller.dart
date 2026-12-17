@@ -31,9 +31,17 @@ class EmitidasController extends ChangeNotifier {
   int _geracao = 0;
   bool _descartado = false;
   final Set<int> selecionados = {};
+  bool _modoSelecaoForcado = false;
 
   bool get temMais => notas.length < total;
-  bool get selecionando => selecionados.isNotEmpty;
+  bool get selecionando => selecionados.isNotEmpty || _modoSelecaoForcado;
+
+  /// Liga o modo de seleção (botão flutuante "Selecionar várias"), sem
+  /// precisar segurar o toque numa nota primeiro.
+  void ativarSelecao() {
+    _modoSelecaoForcado = true;
+    notifyListeners();
+  }
 
   List<ItemEmitido> get itens {
     final lista = <ItemEmitido>[...notas.map(ItemNota.new), ...trocas.map(ItemTroca.new)];
@@ -133,8 +141,18 @@ class EmitidasController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Seleciona de uma vez todas as notas já carregadas na lista (igual ao
+  /// "selecionar todas" do portal web).
+  void selecionarTodas() {
+    selecionados
+      ..clear()
+      ..addAll(notas.map((n) => n.id));
+    notifyListeners();
+  }
+
   void sairSelecao() {
     selecionados.clear();
+    _modoSelecaoForcado = false;
     notifyListeners();
   }
 

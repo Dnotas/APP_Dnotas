@@ -1,77 +1,112 @@
 import 'package:flutter/material.dart';
+import '../core/theme/tokens.dart';
 
 class AppTheme {
   static ThemeData get darkTheme {
     return ThemeData(
-      brightness: Brightness.dark,
-      primarySwatch: Colors.grey,
-      scaffoldBackgroundColor: const Color(0xFF121212),
+      brightness: Brightness.light,
+      useMaterial3: true,
+      scaffoldBackgroundColor: DnColors.bg,
+      canvasColor: DnColors.bg,
+      colorScheme: const ColorScheme.light(
+        surface: DnColors.surface,
+        primary: DnColors.action,
+        onPrimary: DnColors.onAction,
+        secondary: DnColors.action,
+        error: DnColors.danger,
+      ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF1E1E1E),
-        foregroundColor: Colors.white,
+        backgroundColor: DnColors.chrome,
+        foregroundColor: DnColors.textPrimary,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: Color(0xFF1E1E1E),
-        selectedItemColor: Colors.white,
-        unselectedItemColor: Colors.grey,
+        backgroundColor: DnColors.chrome,
+        selectedItemColor: DnColors.textPrimary,
+        unselectedItemColor: DnColors.textSecondary,
+        showUnselectedLabels: true,
         type: BottomNavigationBarType.fixed,
+        elevation: 0,
       ),
-      cardTheme: const CardThemeData(
-        color: Color(0xFF1E1E1E),
-        elevation: 4,
+      cardTheme: CardThemeData(
+        color: DnColors.surface,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DnRadius.card),
+          side: const BorderSide(color: DnColors.border),
+        ),
       ),
+      dividerTheme: const DividerThemeData(color: DnColors.border, thickness: 0.5, space: 1),
+      iconTheme: const IconThemeData(color: DnColors.textPrimary),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: DnColors.textPrimary),
       textTheme: const TextTheme(
         headlineLarge: TextStyle(
-          color: Colors.white,
+          color: DnColors.textPrimary,
           fontSize: 32,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
         ),
         headlineMedium: TextStyle(
-          color: Colors.white,
+          color: DnColors.textPrimary,
           fontSize: 24,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
+        ),
+        titleLarge: TextStyle(
+          color: DnColors.textPrimary,
+          fontSize: 17,
           fontWeight: FontWeight.w600,
         ),
         bodyLarge: TextStyle(
-          color: Colors.white,
+          color: DnColors.textPrimary,
           fontSize: 16,
         ),
         bodyMedium: TextStyle(
-          color: Colors.grey,
+          color: DnColors.textSecondary,
           fontSize: 14,
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black,
+          backgroundColor: DnColors.action,
+          foregroundColor: DnColors.onAction,
+          disabledBackgroundColor: DnColors.surfaceRaised,
+          disabledForegroundColor: DnColors.textSecondary,
+          elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(DnRadius.button),
           ),
         ),
       ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: DnColors.textSecondary),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF1E1E1E),
+        fillColor: DnColors.surface,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Colors.grey),
+          borderRadius: BorderRadius.circular(DnRadius.button),
+          borderSide: const BorderSide(color: DnColors.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Colors.grey),
+          borderRadius: BorderRadius.circular(DnRadius.button),
+          borderSide: const BorderSide(color: DnColors.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Colors.white),
+          borderRadius: BorderRadius.circular(DnRadius.button),
+          borderSide: const BorderSide(color: DnColors.textPrimary, width: 1.5),
         ),
-        labelStyle: const TextStyle(color: Colors.grey),
-        hintStyle: const TextStyle(color: Colors.grey),
+        labelStyle: const TextStyle(color: DnColors.textSecondary),
+        hintStyle: const TextStyle(color: DnColors.textSecondary),
       ),
     );
   }
-  
-  static const Color primaryGreen = Color(0xFF4CAF50);
-  static const Color primaryRed = Color(0xFFF44336);
-  static const Color primaryGrey = Color(0xFF9E9E9E);
+
+  static const Color primaryGreen = DnColors.success;
+  static const Color primaryRed = DnColors.danger;
+  static const Color primaryGrey = DnColors.textSecondary;
 }
