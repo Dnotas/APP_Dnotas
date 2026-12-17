@@ -45,9 +45,10 @@ Vitest + `@vue/test-utils` — tudo já instalado, nenhuma dependência nova.
   (`'normal' | 'alta' | 'urgente'`) — não criar coluna nem conceito novo.
 - Notificação (som + navegador) reaproveita `SITE/src/composables/useNotifications.ts`
   e `SITE/public/notification.mp3`, já funcionais — não criar mecanismo de som novo.
-- Deletar (código morto ou substituído): `SITE/src/views/DashboardView.vue`,
-  `SimpleDashboard.vue`, `RegisterView.vue`, `AdminDashboardView.vue`,
-  `MatrizDashboard.vue` — substituídos por um único `DashboardView.vue` novo.
+- Deletar (código morto ou substituído): `SITE/src/views/SimpleDashboard.vue`,
+  `RegisterView.vue`, `AdminDashboardView.vue`, `MatrizDashboard.vue`.
+  `DashboardView.vue` **não é deletado** — seu conteúdo antigo é descartado,
+  mas o arquivo é reescrito do zero como o dashboard único (Task 6).
 - Todo texto/copy em português brasileiro.
 - `Funcionario.organizacao_id === 'matriz-master'` é o identificador de
   "matriz" (não existe campo `organizacao_tipo` no tipo `Funcionario` —
@@ -758,12 +759,15 @@ git commit -m "feat(site): placeholder coerente para Financeiro"
   individual já que vira filtro global; só mudar se necessário)
 
 **Interfaces:**
-- Consumes: `DnTabs`, `DnBadge` (Task 2); `useAtendimentoGlobal` (Task 3, para
-  reaproveitar a mesma contagem/guard de notificação, sem duplicar a lógica de
-  "é conversa nova" — `ChatView` pode usar diretamente `chatApi`/`useChatRealtime`
-  como já faz hoje, só precisa dos mesmos 3 valores de status das Global
-  Constraints); `ChatBubble`, `ChatComposer`, `ConversationListItem` (já
-  existentes, sem mudança de API salvo o item acima).
+- Consumes: `DnTabs`, `DnBadge` (Task 2); `ChatBubble`, `ChatComposer`,
+  `ConversationListItem` (já existentes, sem mudança de API salvo o item
+  acima). **Não** consome `useAtendimentoGlobal` (Task 3) diretamente — esse
+  composable já roda uma vez no `AppLayout` (Task 4), que envolve `ChatView`
+  como envolve qualquer outra tela; `ChatView` continua buscando suas próprias
+  conversas via `chatApi`/`useChatRealtime` como já faz hoje, só reorganizando
+  o filtro em torno dos mesmos 3 valores de `status` que a Task 3 usa (Global
+  Constraints) — duas leituras independentes do mesmo dado, não uma
+  dependência entre as tarefas.
 
 - [ ] **Step 1: Estender os testes de `ChatView.test.ts`**
 
