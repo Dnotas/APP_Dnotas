@@ -17,6 +17,11 @@ const router = createRouter({
       redirect: '/dashboard'
     },
     {
+      path: '/login',
+      name: 'login',
+      component: LoginView
+    },
+    {
       path: '/dashboard',
       name: 'dashboard',
       component: DashboardView,

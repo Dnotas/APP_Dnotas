@@ -290,7 +290,7 @@ interface Template {
 
 // Store e composables
 const authStore = useAuthStore()
-const { requestPermission, notifyNewMessage, notifyNewConversation, checkSupport } = useNotifications()
+const { requestPermission, notifyNewMessage, checkSupport } = useNotifications()
 
 const clienteRealtime = criarClienteRealtime()
 const { ouvirConversas, ouvirMensagens, encerrar } = useChatRealtime(clienteRealtime)
@@ -666,7 +666,6 @@ onMounted(async () => {
       // derivados via join/subquery só na RPC do REST) — busca a versão
       // completa em segundo plano, sem travar a UI otimista.
       carregarConversas()
-      notifyNewConversation(linha.cliente_nome || '', linha.titulo || '')
     } else if (conversaSelecionada.value?.id !== linha.id && (linha.mensagens_nao_lidas || 0) > 0) {
       notifyNewMessage(linha.cliente_nome || '', linha.ultima_mensagem || 'Nova mensagem')
     }

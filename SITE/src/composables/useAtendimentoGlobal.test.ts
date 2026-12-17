@@ -108,6 +108,16 @@ describe('useAtendimentoGlobal', () => {
     expect(fake.cliente.removeChannel).toHaveBeenCalledWith(fake.canal);
   });
 
+  it('solicita permissão de notificação do navegador ao iniciar', async () => {
+    const requestPermission = vi.fn().mockResolvedValue(true);
+    const { iniciar } = useAtendimentoGlobal(fake.cliente, 'filial-1', {
+      chatApi: chatApiMock,
+      notifications: { ...notificationsFake, requestPermission },
+    });
+    await iniciar();
+    expect(requestPermission).toHaveBeenCalledOnce();
+  });
+
   it('não quebra quando filialId é vazio', async () => {
     const { aguardandoCount, iniciar } = useAtendimentoGlobal(fake.cliente, '', {
       chatApi: chatApiMock,
@@ -117,6 +127,38 @@ describe('useAtendimentoGlobal', () => {
     expect(chatApiMock.buscarConversasAtendimento).not.toHaveBeenCalled();
     expect(fake.cliente.channel).not.toHaveBeenCalled();
     expect(aguardandoCount.value).toBe(0);
+  });
+
+  it('dispara notificação quando o cliente responde (mensagens_nao_lidas_atendente aumenta numa conversa já conhecida)', async () => {
+    chatApiMock.buscarConversasAtendimento.mockResolvedValue({
+      success: true,
+      data: [{ id: '5', status: 'em_atendimento', mensagens_nao_lidas_atendente: 0 }],
+    });
+    const { iniciar } = useAtendimentoGlobal(fake.cliente, 'filial-1', {
+      chatApi: chatApiMock,
+      notifications: notificationsFake,
+    });
+    await iniciar();
+    expect(notificationsFake.showNotification).not.toHaveBeenCalled();
+
+    dispararRealtime(fake.canal, { id: '5', status: 'em_atendimento', mensagens_nao_lidas_atendente: 1 });
+    expect(notificationsFake.showNotification).toHaveBeenCalledOnce();
+
+    dispararRealtime(fake.canal, { id: '5', status: 'em_atendimento', mensagens_nao_lidas_atendente: 2 });
+    expect(notificationsFake.showNotification).toHaveBeenCalledTimes(2);
+  });
+
+  it('não dispara notificação na carga inicial mesmo com não lidas > 0', async () => {
+    chatApiMock.buscarConversasAtendimento.mockResolvedValue({
+      success: true,
+      data: [{ id: '6', status: 'em_atendimento', mensagens_nao_lidas_atendente: 4 }],
+    });
+    const { iniciar } = useAtendimentoGlobal(fake.cliente, 'filial-1', {
+      chatApi: chatApiMock,
+      notifications: notificationsFake,
+    });
+    await iniciar();
+    expect(notificationsFake.showNotification).not.toHaveBeenCalled();
   });
 
   it('não quebra quando a chamada inicial falha', async () => {

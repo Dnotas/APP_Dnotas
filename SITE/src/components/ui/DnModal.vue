@@ -17,7 +17,7 @@ function close() {
       data-testid="dn-modal-close"
       @click="close"
     />
-    <div class="relative z-10 w-full max-w-md rounded-card border border-dn-border bg-dn-surface p-6 shadow-xl">
+    <div class="relative z-10 max-h-[90vh] w-full max-w-md overflow-y-auto rounded-card border border-dn-border bg-dn-surface p-6 shadow-xl">
       <button
         type="button"
         class="absolute right-4 top-4 text-lg leading-none text-dn-textSecondary transition-colors hover:text-dn-textPrimary"
