@@ -1,9 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import LoginView from '@/views/LoginView.vue'
-import RegisterView from '@/views/RegisterView.vue'
 import DashboardView from '@/views/DashboardView.vue'
-import AdminDashboardView from '@/views/AdminDashboardView.vue'
 import FiliaisView from '@/views/FiliaisView.vue'
 import FuncionariosView from '@/views/FuncionariosView.vue'
 import ChatView from '@/views/ChatView.vue'
@@ -21,13 +19,12 @@ const router = createRouter({
     {
       path: '/dashboard',
       name: 'dashboard',
-      component: () => import('@/views/MatrizDashboard.vue')
+      component: DashboardView,
+      meta: { requiresAuth: true }
     },
     {
       path: '/admin/dashboard',
-      name: 'admin-dashboard',
-      component: AdminDashboardView,
-      meta: { requiresAuth: true, requiresAdmin: true }
+      redirect: '/dashboard'
     },
     {
       path: '/admin/filiais',
