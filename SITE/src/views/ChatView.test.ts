@@ -171,4 +171,22 @@ describe('ChatView', () => {
     expect(wrapper.text()).toContain('Conversa Urgente');
     expect(wrapper.text()).not.toContain('Conversa Normal');
   });
+
+  it('a aba Atendendo também mostra conversas aguardando_cliente', async () => {
+    const wrapper = mount(ChatView, { global: { plugins: [createTestingPinia()] } });
+    const { __dispararConversa } = await import('@/composables/useChatRealtime') as any;
+    __dispararConversa({ id: 'c1', titulo: 'Conversa Aberta', status: 'aberto' });
+    __dispararConversa({ id: 'c2', titulo: 'Conversa Aguardando Cliente', status: 'aguardando_cliente', atendente_nome: 'Eu' });
+    await wrapper.vm.$nextTick();
+
+    // a aba Atendendo já conta aguardando_cliente antes mesmo de ser clicada
+    const abaAtendendo = wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Atendendo'));
+    expect(abaAtendendo!.text()).toContain('1');
+
+    await abaAtendendo!.trigger('click');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('Conversa Aguardando Cliente');
+    expect(wrapper.text()).not.toContain('Conversa Aberta');
+  });
 });

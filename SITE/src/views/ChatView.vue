@@ -334,10 +334,22 @@ const filialId = computed(() => {
     : authStore.user?.organizacao_id
 })
 
+// A aba "Atendendo" junta em_atendimento + aguardando_cliente: do ponto de
+// vista do atendente, aguardando_cliente é uma conversa que ele já assumiu
+// e só está esperando o cliente responder — continua sendo trabalho ativo
+// dele, não deveria desaparecer da fila de trabalho assim que ele navega
+// pelas abas (o dropdown antigo tinha uma opção dedicada pra esse status;
+// a fila de abas precisa de um lugar equivalente pra não escondê-lo).
+const STATUS_ABA_ATENDENDO = ['em_atendimento', 'aguardando_cliente']
+
 const contagemPorStatus = computed(() => {
   const contagem: Record<string, number> = { aberto: 0, em_atendimento: 0, finalizado: 0 }
   for (const conv of conversas.value) {
-    if (contagem[conv.status] !== undefined) contagem[conv.status]++
+    if (STATUS_ABA_ATENDENDO.includes(conv.status)) {
+      contagem.em_atendimento++
+    } else if (contagem[conv.status] !== undefined) {
+      contagem[conv.status]++
+    }
   }
   return contagem
 })
@@ -358,7 +370,9 @@ const conversasFiltradas = computed(() => {
     )
   }
 
-  if (abaAtiva.value) {
+  if (abaAtiva.value === 'em_atendimento') {
+    resultado = resultado.filter(conv => STATUS_ABA_ATENDENDO.includes(conv.status))
+  } else if (abaAtiva.value) {
     resultado = resultado.filter(conv => conv.status === abaAtiva.value)
   }
 
