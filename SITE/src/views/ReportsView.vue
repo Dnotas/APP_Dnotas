@@ -1,196 +1,180 @@
 <template>
   <AppLayout>
-    <div class="py-6">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
-        <h1 class="text-2xl font-semibold text-gray-900">Relatórios</h1>
-        
-        <!-- Solicitações Pendentes -->
-        <div class="mt-6 bg-white shadow rounded-lg">
-          <div class="px-6 py-4 border-b border-gray-200">
-            <div class="flex items-center justify-between">
-              <h2 class="text-lg font-medium text-gray-900">Solicitações Pendentes</h2>
-              <div class="flex items-center">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
-                  {{ solicitacoesPendentes.length }} pendentes
-                </span>
-                <button 
-                  @click="loadSolicitacoes"
-                  class="ml-3 inline-flex items-center px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
-                >
-                  <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-                  </svg>
-                  Atualizar
-                </button>
-              </div>
-            </div>
-          </div>
-          
-          <div class="px-6 py-4">
-            <div v-if="loading" class="flex justify-center">
-              <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-            </div>
-            
-            <div v-else-if="solicitacoesPendentes.length === 0" class="text-center py-8">
-              <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-              </svg>
-              <h3 class="mt-2 text-sm font-medium text-gray-900">Nenhuma solicitação pendente</h3>
-              <p class="mt-1 text-sm text-gray-500">Todas as solicitações estão processadas.</p>
-            </div>
-            
-            <div v-else class="space-y-4">
-              <div 
-                v-for="solicitacao in solicitacoesPendentes" 
-                :key="solicitacao.id"
-                class="border border-gray-200 rounded-lg p-4 hover:bg-gray-50"
-              >
-                <div class="flex items-start justify-between">
-                  <div class="flex-1">
-                    <div class="flex items-center">
-                      <h3 class="text-sm font-medium text-gray-900">{{ solicitacao.cliente_cnpj }}</h3>
-                      <span 
-                        :class="{
-                          'bg-orange-100 text-orange-800': solicitacao.status === 'pendente',
-                          'bg-blue-100 text-blue-800': solicitacao.status === 'processando'
-                        }"
-                        class="ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-                      >
-                        {{ solicitacao.status.toUpperCase() }}
-                      </span>
-                    </div>
-                    <div class="mt-1 text-sm text-gray-500">
-                      <p><strong>Período:</strong> {{ formatPeriodo(solicitacao) }}</p>
-                      <p><strong>Tipo:</strong> {{ solicitacao.tipo_periodo === 'dia_unico' ? 'Dia único' : 'Intervalo' }}</p>
-                      <p><strong>Solicitado em:</strong> {{ formatDate(solicitacao.data_solicitacao) }}</p>
-                      <p v-if="solicitacao.observacoes"><strong>Observações:</strong> {{ solicitacao.observacoes }}</p>
-                    </div>
-                  </div>
-                  <div class="ml-4 flex-shrink-0">
-                    <button 
-                      @click="abrirModalProcessamento(solicitacao)"
-                      class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700"
-                    >
-                      Processar
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+    <div class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 md:px-8">
+      <!-- Cabeçalho -->
+      <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div class="min-w-0">
+          <h1 class="text-2xl font-semibold tracking-tight text-dn-textPrimary sm:text-3xl">
+            Relatórios
+          </h1>
+          <p class="mt-1 text-sm text-dn-textSecondary">
+            Processe as solicitações de relatório enviadas pelos clientes
+          </p>
         </div>
-
-        <!-- Modal de Processamento -->
-        <div v-if="modalAberto" class="fixed inset-0 z-50 overflow-y-auto">
-          <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-            <div class="fixed inset-0 transition-opacity">
-              <div class="absolute inset-0 bg-gray-500 opacity-75" @click="fecharModal"></div>
-            </div>
-
-            <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
-              <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                <div class="sm:flex sm:items-start">
-                  <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
-                    <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
-                      Processar Relatório
-                    </h3>
-                    
-                    <div v-if="solicitacaoSelecionada" class="space-y-4">
-                      <div class="bg-gray-50 p-3 rounded">
-                        <p><strong>Cliente:</strong> {{ solicitacaoSelecionada.cliente_cnpj }}</p>
-                        <p><strong>Período:</strong> {{ formatPeriodo(solicitacaoSelecionada) }}</p>
-                      </div>
-
-                      <div v-for="(data, index) in datasParaProcessar" :key="index" class="border border-gray-200 rounded p-3">
-                        <h4 class="font-medium text-gray-900 mb-2">{{ data.data_relatorio }}</h4>
-                        <div class="grid grid-cols-3 gap-4">
-                          <div>
-                            <label class="block text-xs font-medium text-gray-700">Crédito</label>
-                            <input 
-                              v-model.number="data.vendas_credito" 
-                              type="number" 
-                              step="0.01" 
-                              class="mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm"
-                            >
-                          </div>
-                          <div>
-                            <label class="block text-xs font-medium text-gray-700">Débito</label>
-                            <input 
-                              v-model.number="data.vendas_debito" 
-                              type="number" 
-                              step="0.01" 
-                              class="mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm"
-                            >
-                          </div>
-                          <div>
-                            <label class="block text-xs font-medium text-gray-700">PIX</label>
-                            <input 
-                              v-model.number="data.vendas_pix" 
-                              type="number" 
-                              step="0.01" 
-                              class="mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm"
-                            >
-                          </div>
-                          <div>
-                            <label class="block text-xs font-medium text-gray-700">Vale</label>
-                            <input 
-                              v-model.number="data.vendas_vale" 
-                              type="number" 
-                              step="0.01" 
-                              class="mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm"
-                            >
-                          </div>
-                          <div>
-                            <label class="block text-xs font-medium text-gray-700">Dinheiro</label>
-                            <input 
-                              v-model.number="data.vendas_dinheiro" 
-                              type="number" 
-                              step="0.01" 
-                              class="mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm"
-                            >
-                          </div>
-                          <div>
-                            <label class="block text-xs font-medium text-gray-700">Transferência</label>
-                            <input 
-                              v-model.number="data.vendas_transferencia" 
-                              type="number" 
-                              step="0.01" 
-                              class="mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm"
-                            >
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                <button 
-                  @click="processarRelatorio"
-                  :disabled="processando"
-                  class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-blue-600 text-base font-medium text-white hover:bg-blue-700 disabled:opacity-50 sm:ml-3 sm:w-auto sm:text-sm"
-                >
-                  <span v-if="processando">Processando...</span>
-                  <span v-else>Salvar Relatório</span>
-                </button>
-                <button 
-                  @click="fecharModal"
-                  class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm"
-                >
-                  Cancelar
-                </button>
-              </div>
-            </div>
-          </div>
+        <div class="flex items-center gap-3">
+          <DnBadge tone="warning">{{ solicitacoesPendentes.length }} pendentes</DnBadge>
+          <DnButton variant="secondary" @click="loadSolicitacoes">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Atualizar
+          </DnButton>
         </div>
       </div>
+
+      <!-- Carregando -->
+      <DnCard v-if="loading" class="flex justify-center">
+        <div class="h-8 w-8 animate-spin rounded-pill border-2 border-dn-border border-t-dn-action" role="status" aria-label="Carregando"></div>
+      </DnCard>
+
+      <!-- Lista de solicitações -->
+      <DnCard v-else-if="solicitacoesPendentes.length > 0" :padded="false">
+        <ul class="divide-y divide-dn-border">
+          <li
+            v-for="solicitacao in solicitacoesPendentes"
+            :key="solicitacao.id"
+            class="flex flex-col gap-4 px-5 py-4 transition-colors hover:bg-dn-surfaceRaised sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div class="flex min-w-0 items-start gap-4">
+              <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-button bg-dn-surfaceRaised text-dn-textPrimary">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="truncate text-sm font-semibold text-dn-textPrimary">{{ solicitacao.cliente_cnpj }}</span>
+                  <DnBadge :tone="solicitacao.status === 'pendente' ? 'warning' : 'neutral'">
+                    {{ solicitacao.status.toUpperCase() }}
+                  </DnBadge>
+                  <DnBadge tone="neutral">
+                    {{ solicitacao.tipo_periodo === 'dia_unico' ? 'Dia único' : 'Intervalo' }}
+                  </DnBadge>
+                </div>
+                <div class="mt-1 space-y-0.5 text-sm text-dn-textSecondary">
+                  <p><span class="font-medium text-dn-textPrimary">Período:</span> {{ formatPeriodo(solicitacao) }}</p>
+                  <p><span class="font-medium text-dn-textPrimary">Solicitado em:</span> {{ formatDate(solicitacao.data_solicitacao) }}</p>
+                  <p v-if="solicitacao.observacoes"><span class="font-medium text-dn-textPrimary">Observações:</span> {{ solicitacao.observacoes }}</p>
+                </div>
+              </div>
+            </div>
+            <div class="flex-shrink-0">
+              <DnButton variant="primary" @click="abrirModalProcessamento(solicitacao)">
+                Processar
+              </DnButton>
+            </div>
+          </li>
+        </ul>
+      </DnCard>
+
+      <!-- Estado vazio -->
+      <DnCard v-else class="text-center">
+        <div class="flex flex-col items-center py-8">
+          <div class="flex h-14 w-14 items-center justify-center rounded-pill bg-dn-surfaceRaised">
+            <svg class="h-7 w-7 text-dn-textSecondary" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <h2 class="mt-4 text-base font-semibold text-dn-textPrimary">Nenhuma solicitação pendente</h2>
+          <p class="mt-1 text-sm text-dn-textSecondary">Todas as solicitações estão processadas.</p>
+        </div>
+      </DnCard>
     </div>
+
+    <!-- Modal de processamento -->
+    <DnModal :modelValue="modalAberto" @update:modelValue="(v: boolean) => { if (!v) fecharModal() }">
+      <h3 class="text-lg font-semibold text-dn-textPrimary">Processar Relatório</h3>
+
+      <div v-if="solicitacaoSelecionada" class="mt-5 space-y-4">
+        <div class="rounded-button bg-dn-surfaceRaised p-3 text-sm text-dn-textSecondary">
+          <p><span class="font-medium text-dn-textPrimary">Cliente:</span> {{ solicitacaoSelecionada.cliente_cnpj }}</p>
+          <p><span class="font-medium text-dn-textPrimary">Período:</span> {{ formatPeriodo(solicitacaoSelecionada) }}</p>
+        </div>
+
+        <form id="relatorio-form" class="max-h-[60vh] space-y-4 overflow-y-auto pr-1" @submit.prevent="processarRelatorio">
+          <div
+            v-for="(data, index) in datasParaProcessar"
+            :key="index"
+            class="rounded-card border border-dn-border p-4"
+          >
+            <h4 class="mb-3 text-sm font-semibold text-dn-textPrimary">{{ data.data_relatorio }}</h4>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <label class="block">
+                <span class="mb-1.5 block text-sm font-medium text-dn-textPrimary">Crédito</span>
+                <input
+                  v-model.number="data.vendas_credito"
+                  type="number"
+                  step="0.01"
+                  class="w-full rounded-button border border-dn-border bg-dn-surface px-3 py-2 text-sm text-dn-textPrimary transition-colors focus:border-dn-action focus:outline-none focus:ring-2 focus:ring-dn-action/15"
+                >
+              </label>
+              <label class="block">
+                <span class="mb-1.5 block text-sm font-medium text-dn-textPrimary">Débito</span>
+                <input
+                  v-model.number="data.vendas_debito"
+                  type="number"
+                  step="0.01"
+                  class="w-full rounded-button border border-dn-border bg-dn-surface px-3 py-2 text-sm text-dn-textPrimary transition-colors focus:border-dn-action focus:outline-none focus:ring-2 focus:ring-dn-action/15"
+                >
+              </label>
+              <label class="block">
+                <span class="mb-1.5 block text-sm font-medium text-dn-textPrimary">PIX</span>
+                <input
+                  v-model.number="data.vendas_pix"
+                  type="number"
+                  step="0.01"
+                  class="w-full rounded-button border border-dn-border bg-dn-surface px-3 py-2 text-sm text-dn-textPrimary transition-colors focus:border-dn-action focus:outline-none focus:ring-2 focus:ring-dn-action/15"
+                >
+              </label>
+              <label class="block">
+                <span class="mb-1.5 block text-sm font-medium text-dn-textPrimary">Vale</span>
+                <input
+                  v-model.number="data.vendas_vale"
+                  type="number"
+                  step="0.01"
+                  class="w-full rounded-button border border-dn-border bg-dn-surface px-3 py-2 text-sm text-dn-textPrimary transition-colors focus:border-dn-action focus:outline-none focus:ring-2 focus:ring-dn-action/15"
+                >
+              </label>
+              <label class="block">
+                <span class="mb-1.5 block text-sm font-medium text-dn-textPrimary">Dinheiro</span>
+                <input
+                  v-model.number="data.vendas_dinheiro"
+                  type="number"
+                  step="0.01"
+                  class="w-full rounded-button border border-dn-border bg-dn-surface px-3 py-2 text-sm text-dn-textPrimary transition-colors focus:border-dn-action focus:outline-none focus:ring-2 focus:ring-dn-action/15"
+                >
+              </label>
+              <label class="block">
+                <span class="mb-1.5 block text-sm font-medium text-dn-textPrimary">Transferência</span>
+                <input
+                  v-model.number="data.vendas_transferencia"
+                  type="number"
+                  step="0.01"
+                  class="w-full rounded-button border border-dn-border bg-dn-surface px-3 py-2 text-sm text-dn-textPrimary transition-colors focus:border-dn-action focus:outline-none focus:ring-2 focus:ring-dn-action/15"
+                >
+              </label>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <template #footer>
+        <DnButton variant="secondary" @click="fecharModal">Cancelar</DnButton>
+        <DnButton type="submit" variant="primary" form="relatorio-form" :disabled="processando">
+          {{ processando ? 'Processando...' : 'Salvar Relatório' }}
+        </DnButton>
+      </template>
+    </DnModal>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import AppLayout from '@/components/AppLayout.vue'
+import DnCard from '@/components/ui/DnCard.vue'
+import DnButton from '@/components/ui/DnButton.vue'
+import DnModal from '@/components/ui/DnModal.vue'
+import DnBadge from '@/components/ui/DnBadge.vue'
 
 const loading = ref(false)
 const solicitacoesPendentes = ref([])
