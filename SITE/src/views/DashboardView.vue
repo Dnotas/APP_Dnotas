@@ -52,18 +52,35 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAtendimentoGlobal } from '@/composables/useAtendimentoGlobal'
+import { criarClienteRealtime } from '@/services/supabaseRealtime'
 import { organizacoesService, type Organizacao } from '@/services/organizacoes'
 import AppLayout from '@/components/AppLayout.vue'
 import DnCard from '@/components/ui/DnCard.vue'
 import DnBadge from '@/components/ui/DnBadge.vue'
 
 const authStore = useAuthStore()
-const { aguardandoCount } = useAtendimentoGlobal()
 
-const isMatriz = computed(() => authStore.user?.organizacao_id === 'matriz-master')
+// Mesma regra de filial e de matriz-admin usada em AppLayout.vue
+const filialId =
+  authStore.user?.organizacao_id === 'matriz-master'
+    ? '11111111-1111-1111-1111-111111111111'
+    : authStore.user?.organizacao_id ?? ''
+
+const { aguardandoCount, iniciar, encerrar } = useAtendimentoGlobal(
+  criarClienteRealtime(),
+  filialId,
+)
+
+const isMatriz = computed(() => {
+  const user = authStore.user
+  return (
+    user?.organizacao_id === 'matriz-master' &&
+    ['admin', 'super_admin'].includes(user?.role ?? '')
+  )
+})
 
 const filiais = ref<Organizacao[]>([])
 const carregandoFiliais = ref(false)
@@ -73,6 +90,7 @@ const stats = computed(() => [
 ])
 
 onMounted(async () => {
+  iniciar()
   if (!isMatriz.value) return
   carregandoFiliais.value = true
   const response = await organizacoesService.getFiliais()
@@ -80,5 +98,9 @@ onMounted(async () => {
     filiais.value = response.filiais ?? []
   }
   carregandoFiliais.value = false
+})
+
+onUnmounted(() => {
+  encerrar()
 })
 </script>
