@@ -3,10 +3,12 @@ const props = withDefaults(
   defineProps<{
     variant?: 'primary' | 'secondary' | 'danger'
     disabled?: boolean
+    type?: 'button' | 'submit'
   }>(),
   {
     variant: 'primary',
     disabled: false,
+    type: 'button',
   }
 )
 
@@ -20,7 +22,7 @@ function handleClick(event: MouseEvent) {
 
 <template>
   <button
-    type="button"
+    :type="type"
     :disabled="disabled"
     :class="[
       'inline-flex items-center justify-center gap-2 rounded-button px-4 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-dn-action/40 disabled:cursor-not-allowed disabled:opacity-40',

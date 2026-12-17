@@ -16,6 +16,7 @@
             label="Email"
             type="email"
             placeholder="admin@dnotas.com"
+            required
           />
 
           <DnInput
@@ -23,6 +24,7 @@
             label="Senha"
             type="password"
             placeholder="••••••••"
+            required
           />
 
           <div
@@ -32,14 +34,11 @@
             {{ authStore.error }}
           </div>
 
-          <!-- Submit oculto: mantém o Enter enviando o formulário (DnButton é type="button") -->
-          <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
-
           <DnButton
+            type="submit"
             variant="primary"
             :disabled="authStore.isLoading"
             class="w-full"
-            @click="handleLogin"
           >
             {{ authStore.isLoading ? 'Entrando...' : 'Entrar no sistema' }}
           </DnButton>
@@ -65,6 +64,7 @@ const email = ref('')
 const password = ref('')
 
 const handleLogin = async () => {
+  if (authStore.isLoading) return
   authStore.clearError()
   
   // Login simplificado - sem seleção de filial

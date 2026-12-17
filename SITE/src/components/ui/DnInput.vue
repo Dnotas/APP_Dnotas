@@ -1,4 +1,6 @@
 <script setup lang="ts">
+defineOptions({ inheritAttrs: false })
+
 const model = defineModel<string>()
 
 withDefaults(
@@ -18,6 +20,7 @@ withDefaults(
   <label class="block">
     <span v-if="label" class="mb-1.5 block text-sm font-medium text-dn-textPrimary">{{ label }}</span>
     <input
+      v-bind="$attrs"
       v-model="model"
       :type="type"
       :placeholder="placeholder"
