@@ -131,7 +131,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, provide } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useAtendimentoGlobal } from '@/composables/useAtendimentoGlobal'
@@ -168,6 +168,9 @@ const { aguardandoCount, iniciar, encerrar } = useAtendimentoGlobal(
   criarClienteRealtime(),
   filialId,
 )
+
+// Expõe a contagem para as telas filhas via inject, sem nova prop no slot
+provide('atendimentoGlobal', { aguardandoCount })
 
 onMounted(() => {
   iniciar()

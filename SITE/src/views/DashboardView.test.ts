@@ -1,38 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createTestingPinia } from '@pinia/testing';
+import { defineComponent, provide, computed, h, ref } from 'vue';
 import DashboardView from './DashboardView.vue';
 
-// Realtime fake: cada channel() cria um canal novo e guarda os callbacks de `on`
-const canais: { on: ReturnType<typeof vi.fn>; subscribe: ReturnType<typeof vi.fn> }[] = [];
-const clienteFake = {
-  channel: vi.fn(() => {
-    const canal = { on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() };
-    canais.push(canal);
-    return canal;
-  }),
-  removeChannel: vi.fn(),
-};
+const aguardandoRef = ref(2);
 
-vi.mock('@/services/supabaseRealtime', () => ({
-  criarClienteRealtime: () => clienteFake,
-}));
-
-// Só as bordas externas do composable são mockadas (não o composable em si)
-vi.mock('@/services/chatApi', () => ({
-  buscarConversasAtendimento: vi.fn().mockResolvedValue({
-    success: true,
-    data: [
-      { id: '1', status: 'aberto' },
-      { id: '2', status: 'aberto' },
-      { id: '3', status: 'em_atendimento' },
-    ],
-  }),
-}));
-
-vi.mock('@/composables/useNotifications', () => ({
-  useNotifications: () => ({ showNotification: vi.fn(), checkSupport: vi.fn() }),
-}));
+// O AppLayout real provê a contagem (via provide) e já tem a própria assinatura
+// Realtime. Aqui ele é trocado por um stub que provê a mesma chave, para testar
+// só o que o DashboardView faz com o valor injetado.
+const AppLayoutStub = defineComponent({
+  setup(_props, { slots }) {
+    provide('atendimentoGlobal', {
+      aguardandoCount: computed(() => aguardandoRef.value),
+    });
+    return () => h('div', slots.default?.());
+  },
+});
 
 vi.mock('@/services/organizacoes', async (importOriginal) => {
   const original: any = await importOriginal();
@@ -48,11 +32,6 @@ vi.mock('@/services/organizacoes', async (importOriginal) => {
   };
 });
 
-vi.mock('vue-router', () => ({
-  useRouter: () => ({ push: vi.fn() }),
-  useRoute: () => ({ name: 'dashboard', path: '/dashboard' }),
-}));
-
 const RouterLinkStub = {
   props: ['to'],
   template: '<a :href="to"><slot /></a>',
@@ -67,81 +46,54 @@ function montar(user: Record<string, unknown> | null) {
           initialState: { auth: { user } },
         }),
       ],
-      stubs: { 'router-link': RouterLinkStub },
+      stubs: { 'router-link': RouterLinkStub, AppLayout: AppLayoutStub },
     },
   });
 }
 
+const MATRIZ_ADMIN = { nome: 'Admin Matriz', organizacao_id: 'matriz-master', role: 'admin' };
+
 describe('DashboardView', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    canais.length = 0;
+    aguardandoRef.value = 2;
   });
 
   it('mostra a seção "Gestão de Filiais" quando o usuário é admin da matriz', async () => {
-    const wrapper = montar({
-      nome: 'Admin Matriz',
-      organizacao_id: 'matriz-master',
-      role: 'admin',
-    });
+    const wrapper = montar(MATRIZ_ADMIN);
     await flushPromises();
     expect(wrapper.text()).toContain('Gestão de Filiais');
   });
 
   it('não mostra a seção "Gestão de Filiais" para funcionário de filial comum', async () => {
-    const wrapper = montar({
-      nome: 'Operador Filial',
-      organizacao_id: 'filial-x',
-      role: 'operator',
-    });
+    const wrapper = montar({ nome: 'Operador Filial', organizacao_id: 'filial-x', role: 'operator' });
     await flushPromises();
     expect(wrapper.text()).not.toContain('Gestão de Filiais');
   });
 
   it('não mostra a seção "Gestão de Filiais" para operador da matriz (role não admin)', async () => {
-    const wrapper = montar({
-      nome: 'Operador Matriz',
-      organizacao_id: 'matriz-master',
-      role: 'operator',
-    });
+    const wrapper = montar({ nome: 'Operador Matriz', organizacao_id: 'matriz-master', role: 'operator' });
     await flushPromises();
     expect(wrapper.text()).not.toContain('Gestão de Filiais');
   });
 
   it('não reimplementa cadastro de cliente ou funcionário (sem formulário de criação na própria tela)', async () => {
-    const wrapper = montar({
-      nome: 'Admin Matriz',
-      organizacao_id: 'matriz-master',
-      role: 'admin',
-    });
+    const wrapper = montar(MATRIZ_ADMIN);
     await flushPromises();
     expect(wrapper.find('form').exists()).toBe(false);
   });
 
-  it('card de atendimentos aguardando reflete a contagem real de conversas abertas (não é 0 fixo)', async () => {
-    const wrapper = montar({
-      nome: 'Admin Matriz',
-      organizacao_id: 'matriz-master',
-      role: 'admin',
-    });
+  it('card de atendimentos aguardando mostra a contagem injetada pelo layout', async () => {
+    const wrapper = montar(MATRIZ_ADMIN);
     await flushPromises();
     expect(wrapper.text()).toMatch(/2\s*Atendimentos aguardando/);
   });
 
-  it('atualiza o card quando chega conversa nova em aberto pelo Realtime', async () => {
-    const wrapper = montar({
-      nome: 'Admin Matriz',
-      organizacao_id: 'matriz-master',
-      role: 'admin',
-    });
+  it('card reage quando a contagem injetada muda', async () => {
+    const wrapper = montar(MATRIZ_ADMIN);
     await flushPromises();
-    expect(canais.length).toBeGreaterThan(0);
-
-    for (const canal of canais) {
-      const callback = canal.on.mock.calls[0][2] as (payload: any) => void;
-      callback({ new: { id: '9', status: 'aberto' } });
-    }
+    aguardandoRef.value = 5;
     await wrapper.vm.$nextTick();
-    expect(wrapper.text()).toMatch(/3\s*Atendimentos aguardando/);
+    expect(wrapper.text()).toMatch(/5\s*Atendimentos aguardando/);
   });
 });
