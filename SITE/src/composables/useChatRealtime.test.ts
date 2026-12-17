@@ -30,6 +30,20 @@ describe('useChatRealtime', () => {
     );
   });
 
+  it('ouvirConversas com idConsumidor usa um tópico de canal distinto (mesmo filtro)', () => {
+    const canalFalso = { on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() };
+    const clienteFalso = { channel: vi.fn(() => canalFalso) } as any;
+    const { ouvirConversas } = useChatRealtime(clienteFalso);
+    const cb = vi.fn();
+    ouvirConversas('filial_id', 'f1', cb, 'global');
+    expect(clienteFalso.channel).toHaveBeenCalledWith('chat:conversas:filial_id:f1:global');
+    expect(canalFalso.on).toHaveBeenCalledWith(
+      'postgres_changes',
+      expect.objectContaining({ event: '*', table: 'chat_conversations', filter: 'filial_id=eq.f1' }),
+      expect.any(Function),
+    );
+  });
+
   it('encerrar remove o canal do cliente', () => {
     const canalFalso = { on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() };
     const removeChannel = vi.fn();

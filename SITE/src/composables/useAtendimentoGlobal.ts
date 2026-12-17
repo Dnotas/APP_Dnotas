@@ -1,4 +1,4 @@
-import { computed, reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { useChatRealtime } from './useChatRealtime';
 import * as chatApiReal from '../services/chatApi';
@@ -32,6 +32,23 @@ export function useAtendimentoGlobal(cliente: SupabaseClient, filialId: string, 
     () => [...conversas.values()].filter((info) => info.status === 'aberto').length,
   );
 
+  // Enquanto a tela de chat está montada, ela já notifica "cliente
+  // respondeu" com mais contexto (nome do cliente, prévia da mensagem) e já
+  // suprime a notificação quando a conversa está selecionada. Sem essa
+  // flag, o global dispara um segundo aviso genérico pra toda resposta de
+  // cliente, inclusive pra conversa aberta na tela. A transição pra
+  // 'aberto' (nova conversa entrando na fila) continua notificando sempre,
+  // mesmo pausado — é a fila, e isso precisa disparar mesmo dentro do chat.
+  const notificarRespostaCliente = ref(true);
+
+  function pausarNotificacaoResposta(): void {
+    notificarRespostaCliente.value = false;
+  }
+
+  function retomarNotificacaoResposta(): void {
+    notificarRespostaCliente.value = true;
+  }
+
   let canal: RealtimeChannel | null = null;
   // Incrementado a cada iniciar()/encerrar(): descarta respostas assíncronas de
   // uma sessão já encerrada, evitando canal órfão.
@@ -57,8 +74,9 @@ export function useAtendimentoGlobal(cliente: SupabaseClient, filialId: string, 
     }
 
     // Notifica quando o cliente responde numa conversa já conhecida (aumento
-    // de não lidas do atendente), mesmo fora da tela de chat.
-    if (anterior !== undefined && naoLidas > anterior.naoLidas) {
+    // de não lidas do atendente), mesmo fora da tela de chat — mas não
+    // enquanto o ChatView estiver montado (ver notificarRespostaCliente).
+    if (notificarRespostaCliente.value && anterior !== undefined && naoLidas > anterior.naoLidas) {
       notifications.showNotification({
         title: 'Cliente respondeu',
         body: 'Há uma nova mensagem aguardando resposta.',
@@ -72,7 +90,13 @@ export function useAtendimentoGlobal(cliente: SupabaseClient, filialId: string, 
 
     const minhaGeracao = ++geracao;
     notifications.checkSupport?.();
-    await notifications.requestPermission?.();
+    try {
+      await notifications.requestPermission?.();
+    } catch (erro) {
+      // Não pode derrubar iniciar(): a inscrição no canal Realtime abaixo
+      // não pode depender do resultado do pedido de permissão de notificação.
+      console.error('Falha ao solicitar permissão de notificação', erro);
+    }
 
     try {
       const resposta = await chatApi.buscarConversasAtendimento(filialId);
@@ -94,7 +118,10 @@ export function useAtendimentoGlobal(cliente: SupabaseClient, filialId: string, 
     }
 
     if (minhaGeracao !== geracao) return;
-    canal = realtime.ouvirConversas('filial_id', filialId, processarMudanca);
+    // Sufixo 'global' dá um tópico de canal distinto do usado por ChatView
+    // (mesma coluna/valor, mesmo SupabaseClient — ver comentário em
+    // useChatRealtime.ouvirConversas).
+    canal = realtime.ouvirConversas('filial_id', filialId, processarMudanca, 'global');
   }
 
   function encerrar(): void {
@@ -105,5 +132,11 @@ export function useAtendimentoGlobal(cliente: SupabaseClient, filialId: string, 
     }
   }
 
-  return { aguardandoCount, iniciar, encerrar };
+  return {
+    aguardandoCount,
+    iniciar,
+    encerrar,
+    pausarNotificacaoResposta,
+    retomarNotificacaoResposta,
+  };
 }

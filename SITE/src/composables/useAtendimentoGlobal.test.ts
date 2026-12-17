@@ -170,4 +170,42 @@ describe('useAtendimentoGlobal', () => {
     await expect(iniciar()).resolves.toBeUndefined();
     expect(aguardandoCount.value).toBe(0);
   });
+
+  it('não quebra quando requestPermission rejeita (canal Realtime ainda é inscrito)', async () => {
+    const requestPermission = vi.fn().mockRejectedValue(new Error('permissão negada'));
+    const { aguardandoCount, iniciar } = useAtendimentoGlobal(fake.cliente, 'filial-1', {
+      chatApi: chatApiMock,
+      notifications: { ...notificationsFake, requestPermission },
+    });
+    await expect(iniciar()).resolves.toBeUndefined();
+    expect(aguardandoCount.value).toBe(1);
+    expect(fake.cliente.channel).toHaveBeenCalled();
+  });
+
+  it('pausarNotificacaoResposta() suprime a notificação de "cliente respondeu" mas não a de conversa nova em aberto', async () => {
+    chatApiMock.buscarConversasAtendimento.mockResolvedValue({
+      success: true,
+      data: [{ id: '5', status: 'em_atendimento', mensagens_nao_lidas_atendente: 0 }],
+    });
+    const { iniciar, pausarNotificacaoResposta, retomarNotificacaoResposta } = useAtendimentoGlobal(
+      fake.cliente,
+      'filial-1',
+      { chatApi: chatApiMock, notifications: notificationsFake },
+    );
+    await iniciar();
+    pausarNotificacaoResposta();
+
+    // Conversa já conhecida com não lidas aumentando: pausado, não notifica.
+    dispararRealtime(fake.canal, { id: '5', status: 'em_atendimento', mensagens_nao_lidas_atendente: 1 });
+    expect(notificationsFake.showNotification).not.toHaveBeenCalled();
+
+    // Conversa nova entrando em 'aberto': continua notificando mesmo pausado.
+    dispararRealtime(fake.canal, { id: '7', status: 'aberto' });
+    expect(notificationsFake.showNotification).toHaveBeenCalledOnce();
+
+    // retomarNotificacaoResposta() volta a notificar resposta de cliente.
+    retomarNotificacaoResposta();
+    dispararRealtime(fake.canal, { id: '5', status: 'em_atendimento', mensagens_nao_lidas_atendente: 2 });
+    expect(notificationsFake.showNotification).toHaveBeenCalledTimes(2);
+  });
 });

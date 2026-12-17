@@ -172,6 +172,32 @@ describe('ChatView', () => {
     expect(wrapper.text()).not.toContain('Conversa Normal');
   });
 
+  it('pausa a notificação de "cliente respondeu" do atendimento global ao montar e retoma ao desmontar', async () => {
+    const pausarNotificacaoResposta = vi.fn();
+    const retomarNotificacaoResposta = vi.fn();
+    const wrapper = mount(ChatView, {
+      global: {
+        plugins: [createTestingPinia()],
+        provide: { atendimentoGlobal: { pausarNotificacaoResposta, retomarNotificacaoResposta } },
+      },
+    });
+    await wrapper.vm.$nextTick();
+    expect(pausarNotificacaoResposta).toHaveBeenCalledOnce();
+    expect(retomarNotificacaoResposta).not.toHaveBeenCalled();
+
+    wrapper.unmount();
+    expect(retomarNotificacaoResposta).toHaveBeenCalledOnce();
+  });
+
+  it('não quebra quando montado sem AppLayout real (sem atendimentoGlobal injetado)', async () => {
+    // ChatView.test.ts conta com o stub global de AppLayout (ver
+    // src/test/setup.ts), então aqui não há provide('atendimentoGlobal', ...)
+    // nenhum — confirma o fallback seguro do inject com default null.
+    const wrapper = mount(ChatView, { global: { plugins: [createTestingPinia()] } });
+    await expect(wrapper.vm.$nextTick()).resolves.toBeUndefined();
+    wrapper.unmount();
+  });
+
   it('a aba Atendendo também mostra conversas aguardando_cliente', async () => {
     const wrapper = mount(ChatView, { global: { plugins: [createTestingPinia()] } });
     const { __dispararConversa } = await import('@/composables/useChatRealtime') as any;

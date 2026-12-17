@@ -164,13 +164,13 @@ const filialId =
     ? '11111111-1111-1111-1111-111111111111'
     : authStore.user?.organizacao_id ?? ''
 
-const { aguardandoCount, iniciar, encerrar } = useAtendimentoGlobal(
-  criarClienteRealtime(),
-  filialId,
-)
+const { aguardandoCount, iniciar, encerrar, pausarNotificacaoResposta, retomarNotificacaoResposta } =
+  useAtendimentoGlobal(criarClienteRealtime(), filialId)
 
-// Expõe a contagem para as telas filhas via inject, sem nova prop no slot
-provide('atendimentoGlobal', { aguardandoCount })
+// Expõe a contagem e os controles de notificação para as telas filhas via
+// inject, sem nova prop no slot (usado por ChatView pra pausar a
+// notificação genérica de "cliente respondeu" enquanto o chat está aberto).
+provide('atendimentoGlobal', { aguardandoCount, pausarNotificacaoResposta, retomarNotificacaoResposta })
 
 onMounted(() => {
   iniciar()

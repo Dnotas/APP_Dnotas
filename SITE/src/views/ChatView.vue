@@ -231,7 +231,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick, watch, onUnmounted } from 'vue'
+import { ref, computed, onMounted, nextTick, watch, onUnmounted, inject } from 'vue'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useAuthStore } from '@/stores/auth'
 import { useNotifications } from '@/composables/useNotifications'
@@ -296,6 +296,15 @@ const clienteRealtime = criarClienteRealtime()
 const { ouvirConversas, ouvirMensagens, encerrar } = useChatRealtime(clienteRealtime)
 let canalConversas: RealtimeChannel | null = null
 let canalMensagens: RealtimeChannel | null = null
+
+// Fornecido por AppLayout (ver provide('atendimentoGlobal', ...)); fallback
+// seguro porque o ChatView pode em teoria montar sem o AppLayout real (ex.:
+// testes que stubam AppLayout por inteiro, como ChatView.test.ts faz via
+// config.global.stubs em src/test/setup.ts).
+const atendimentoGlobal = inject<{
+  pausarNotificacaoResposta?: () => void
+  retomarNotificacaoResposta?: () => void
+} | null>('atendimentoGlobal', null)
 
 // Estado reativo
 const searchQuery = ref('')
@@ -650,6 +659,12 @@ const handleClickOutside = (event: Event) => {
 
 // Lifecycle
 onMounted(async () => {
+  // Enquanto o chat está montado, a notificação genérica de "cliente
+  // respondeu" do useAtendimentoGlobal fica pausada — este componente já
+  // notifica isso (com nome do cliente/prévia da mensagem) logo abaixo, e
+  // já sabe suprimir quando a conversa está selecionada.
+  atendimentoGlobal?.pausarNotificacaoResposta?.()
+
   checkSupport()
   await requestPermission()
 
@@ -678,6 +693,7 @@ onUnmounted(() => {
   if (canalConversas) encerrar(canalConversas)
   if (canalMensagens) encerrar(canalMensagens)
   document.removeEventListener('click', handleClickOutside)
+  atendimentoGlobal?.retomarNotificacaoResposta?.()
 })
 
 // Watch para scroll automático
