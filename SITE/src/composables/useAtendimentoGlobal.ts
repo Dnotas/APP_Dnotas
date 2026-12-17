@@ -1,0 +1,85 @@
+import { computed, reactive } from 'vue';
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import { useChatRealtime } from './useChatRealtime';
+import * as chatApiReal from '../services/chatApi';
+import { useNotifications } from './useNotifications';
+
+type ChatApiDep = { buscarConversasAtendimento: (filialId: string) => Promise<any> };
+type NotificationsDep = {
+  showNotification: (data: { title: string; body: string }) => unknown;
+  checkSupport?: () => void;
+};
+
+interface Deps {
+  chatApi?: ChatApiDep;
+  notifications?: NotificationsDep;
+}
+
+/**
+ * Atendimento global: mantém a contagem de conversas 'aberto' (aguardando um
+ * atendente) da filial e dispara notificação quando uma conversa passa a estar
+ * aberta. Usado pelo layout, então vale em qualquer tela do site.
+ */
+export function useAtendimentoGlobal(cliente: SupabaseClient, filialId: string, deps: Deps = {}) {
+  const chatApi: ChatApiDep = deps.chatApi ?? chatApiReal;
+  const notifications: NotificationsDep = deps.notifications ?? useNotifications();
+  const realtime = useChatRealtime(cliente);
+
+  // id -> status conhecido de cada conversa da filial
+  const conversas = reactive(new Map<string, string>());
+  const aguardandoCount = computed(
+    () => [...conversas.values()].filter((status) => status === 'aberto').length,
+  );
+
+  let canal: RealtimeChannel | null = null;
+  // Incrementado a cada iniciar()/encerrar(): descarta respostas assíncronas de
+  // uma sessão já encerrada, evitando canal órfão.
+  let geracao = 0;
+
+  function processarMudanca(linha: any) {
+    if (!linha?.id) return;
+    const anterior = conversas.get(linha.id);
+    const novo = linha.status as string;
+    conversas.set(linha.id, novo);
+
+    // Notifica só na transição para 'aberto': conversa nova ou que voltou de outro status
+    if (novo === 'aberto' && anterior !== 'aberto') {
+      notifications.showNotification({
+        title: 'Novo atendimento aguardando',
+        body: 'Um cliente está aguardando atendimento.',
+      });
+    }
+  }
+
+  async function iniciar(): Promise<void> {
+    encerrar();
+    if (!filialId) return;
+
+    const minhaGeracao = ++geracao;
+    notifications.checkSupport?.();
+
+    try {
+      const resposta = await chatApi.buscarConversasAtendimento(filialId);
+      if (minhaGeracao !== geracao) return;
+      if (resposta?.success && Array.isArray(resposta.data)) {
+        conversas.clear();
+        for (const conversa of resposta.data) conversas.set(conversa.id, conversa.status);
+      }
+    } catch (erro) {
+      console.error('Falha ao carregar atendimentos', erro);
+    }
+
+    if (minhaGeracao !== geracao) return;
+    canal = realtime.ouvirConversas('filial_id', filialId, processarMudanca);
+  }
+
+  function encerrar(): void {
+    geracao++;
+    if (canal) {
+      realtime.encerrar(canal);
+      canal = null;
+    }
+  }
+
+  return { aguardandoCount, iniciar, encerrar };
+}
