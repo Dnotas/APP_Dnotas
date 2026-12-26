@@ -52,7 +52,6 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { funcionariosService } from '@/services/funcionarios'
 import DnButton from '@/components/ui/DnButton.vue'
 import DnCard from '@/components/ui/DnCard.vue'
 import DnInput from '@/components/ui/DnInput.vue'

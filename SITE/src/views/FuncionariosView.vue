@@ -49,6 +49,7 @@
               class="w-full rounded-button border border-dn-border bg-dn-surface px-3 py-2 text-sm text-dn-textPrimary transition-colors focus:border-dn-action focus:outline-none focus:ring-2 focus:ring-dn-action/15"
             >
               <option value="">Todas</option>
+              <option value="super_admin">Dono</option>
               <option value="admin">Administrador</option>
               <option value="manager">Gerente</option>
               <option value="operator">Operador</option>
@@ -95,6 +96,10 @@
                     Último login: {{ formatTime(funcionario.ultimo_login) }}
                   </span>
                 </div>
+                <div class="mt-1.5 flex items-center gap-2">
+                  <DnBadge tone="warning">Em andamento: {{ contagemPorFuncionario[funcionario.id]?.em_andamento ?? 0 }}</DnBadge>
+                  <DnBadge tone="neutral">Finalizados: {{ contagemPorFuncionario[funcionario.id]?.finalizados ?? 0 }}</DnBadge>
+                </div>
               </div>
             </div>
             <div class="flex items-center gap-2">
@@ -116,12 +121,6 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 {{ funcionario.ativo ? 'Desativar' : 'Ativar' }}
-              </DnButton>
-              <DnButton variant="secondary" aria-label="Ver atividades" @click="viewAtividades(funcionario)">
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                Atividades
               </DnButton>
             </div>
           </li>
@@ -183,6 +182,7 @@
             <option value="operator">Operador</option>
             <option value="manager">Gerente</option>
             <option value="admin">Administrador</option>
+            <option value="super_admin">Dono (vê todas as filiais)</option>
           </select>
         </label>
         <DnInput
@@ -209,7 +209,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { organizacoesService } from '@/services/organizacoes'
+import { organizacoesService, type Funcionario } from '@/services/organizacoes'
+import { useAuthStore } from '@/stores/auth'
 import AppLayout from '@/components/AppLayout.vue'
 import DnCard from '@/components/ui/DnCard.vue'
 import DnButton from '@/components/ui/DnButton.vue'
@@ -220,16 +221,18 @@ import { formatDistanceToNow } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 
 const router = useRouter()
+const authStore = useAuthStore()
 
 const funcionarios = ref([])
 const filiais = ref([])
+const contagemPorFuncionario = ref<Record<string, { em_andamento: number; finalizados: number }>>({})
 const searchTerm = ref('')
 const filialFilter = ref('')
 const roleFilter = ref('')
 const showCreateModal = ref(false)
 const showEditModal = ref(false)
 const isLoading = ref(false)
-const editingFuncionario = ref(null)
+const editingFuncionario = ref<Funcionario | null>(null)
 
 const formData = ref({
   nome: '',
@@ -264,6 +267,7 @@ const filteredFuncionarios = computed(() => {
 
 const getRoleTone = (role: string) => {
   const tones = {
+    'super_admin': 'danger',
     'admin': 'danger',
     'manager': 'warning',
     'operator': 'neutral'
@@ -273,6 +277,7 @@ const getRoleTone = (role: string) => {
 
 const getRoleLabel = (role: string) => {
   const labels = {
+    'super_admin': 'Dono',
     'admin': 'Administrador',
     'manager': 'Gerente',
     'operator': 'Operador'
@@ -324,6 +329,23 @@ const loadFuncionarios = async () => {
   }
 }
 
+// O dono (super_admin da matriz) acompanha os chamados de todas as
+// filiais; os demais administradores veem só a própria organização.
+const loadContagemChamados = async () => {
+  const user = authStore.user
+  if (!user?.organizacao_id) return
+
+  const todasFiliais = user.organizacao_id === 'matriz-master' && user.role === 'super_admin'
+  const response = await organizacoesService.buscarContagemChamados(
+    user.organizacao_id,
+    todasFiliais,
+    authStore.token || undefined
+  )
+  if (response.success) {
+    contagemPorFuncionario.value = response.contagem
+  }
+}
+
 const editFuncionario = (funcionario) => {
   editingFuncionario.value = funcionario
   formData.value = {
@@ -340,9 +362,16 @@ const editFuncionario = (funcionario) => {
 const toggleFuncionarioStatus = async (funcionario) => {
   try {
     isLoading.value = true
-    // TODO: Implementar toggle status
-    console.log('Toggle status funcionário:', funcionario.id)
-    funcionario.ativo = !funcionario.ativo
+    const response = await organizacoesService.atualizarFuncionario(
+      funcionario.id,
+      { ativo: !funcionario.ativo },
+      authStore.token || undefined
+    )
+    if (response.success) {
+      funcionario.ativo = !funcionario.ativo
+    } else {
+      console.error('Erro ao alterar status:', response.error)
+    }
   } catch (error) {
     console.error('Erro ao alterar status:', error)
   } finally {
@@ -350,25 +379,31 @@ const toggleFuncionarioStatus = async (funcionario) => {
   }
 }
 
-const viewAtividades = (funcionario) => {
-  console.log('Ver atividades do funcionário:', funcionario.id)
-  // TODO: Implementar página de atividades
-}
-
 const saveFuncionario = async () => {
   try {
     isLoading.value = true
 
     if (showCreateModal.value) {
-      const response = await organizacoesService.criarFuncionario(formData.value)
+      const response = await organizacoesService.criarFuncionario(formData.value, authStore.token || undefined)
       if (response.success) {
         await loadFuncionarios()
         closeModal()
+      } else {
+        console.error('Erro ao criar funcionário:', response.error)
       }
-    } else {
-      // TODO: Implementar edição
-      console.log('Editar funcionário:', formData.value)
-      closeModal()
+    } else if (editingFuncionario.value) {
+      const { senha: _senha, ...updates } = formData.value
+      const response = await organizacoesService.atualizarFuncionario(
+        editingFuncionario.value.id,
+        updates,
+        authStore.token || undefined
+      )
+      if (response.success) {
+        await loadFuncionarios()
+        closeModal()
+      } else {
+        console.error('Erro ao editar funcionário:', response.error)
+      }
     }
   } catch (error) {
     console.error('Erro ao salvar funcionário:', error)
@@ -394,5 +429,6 @@ const closeModal = () => {
 onMounted(async () => {
   await loadFiliais()
   await loadFuncionarios()
+  await loadContagemChamados()
 })
 </script>

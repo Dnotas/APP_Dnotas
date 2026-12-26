@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
+import { createTestingPinia } from '@pinia/testing';
 import { defineComponent, h } from 'vue';
 import FuncionariosView from './FuncionariosView.vue';
 
@@ -11,6 +12,8 @@ const AppLayoutStub = defineComponent({
 
 const getOrganizacoes = vi.fn();
 const getFuncionarios = vi.fn();
+const atualizarFuncionario = vi.fn().mockResolvedValue({ success: true });
+const buscarContagemChamados = vi.fn().mockResolvedValue({ success: true, contagem: {} });
 
 vi.mock('@/services/organizacoes', async (importOriginal) => {
   const original: any = await importOriginal();
@@ -21,6 +24,8 @@ vi.mock('@/services/organizacoes', async (importOriginal) => {
       getOrganizacoes: (...args: unknown[]) => getOrganizacoes(...args),
       getFuncionarios: (...args: unknown[]) => getFuncionarios(...args),
       criarFuncionario: vi.fn(),
+      atualizarFuncionario: (...args: unknown[]) => atualizarFuncionario(...args),
+      buscarContagemChamados: (...args: unknown[]) => buscarContagemChamados(...args),
     },
   };
 });
@@ -28,6 +33,7 @@ vi.mock('@/services/organizacoes', async (importOriginal) => {
 async function montar() {
   const wrapper = mount(FuncionariosView, {
     global: {
+      plugins: [createTestingPinia()],
       stubs: { AppLayout: AppLayoutStub },
     },
   });
@@ -89,5 +95,63 @@ describe('FuncionariosView', () => {
     const wrapper = await montar();
     await wrapper.find('#search').setValue('inexistente');
     expect(wrapper.text()).toContain('Nenhum funcionário encontrado');
+  });
+
+  it('ativar/desativar persiste de verdade via atualizarFuncionario', async () => {
+    const wrapper = await montar();
+    await wrapper.find('[aria-label="Desativar funcionário"]').trigger('click');
+    await flushPromises();
+
+    expect(atualizarFuncionario).toHaveBeenCalledWith('f1', { ativo: false }, undefined);
+    expect(wrapper.text()).toContain('Inativo');
+  });
+
+  it('não desativa na tela quando o backend recusa', async () => {
+    atualizarFuncionario.mockResolvedValueOnce({ success: false, error: 'Falha' });
+    const wrapper = await montar();
+    await wrapper.find('[aria-label="Desativar funcionário"]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Ativo');
+  });
+
+  it('mostra a contagem de chamados em andamento e finalizados por funcionário', async () => {
+    buscarContagemChamados.mockResolvedValueOnce({
+      success: true,
+      contagem: { f1: { em_andamento: 3, finalizados: 10 } },
+    });
+    const wrapper = mount(FuncionariosView, {
+      global: {
+        plugins: [
+          createTestingPinia({
+            initialState: { auth: { user: { organizacao_id: 'o1', role: 'admin' } } },
+          }),
+        ],
+        stubs: { AppLayout: AppLayoutStub },
+      },
+    });
+    await flushPromises();
+
+    expect(buscarContagemChamados).toHaveBeenCalledWith('o1', false, undefined);
+    expect(wrapper.text()).toContain('Em andamento: 3');
+    expect(wrapper.text()).toContain('Finalizados: 10');
+    // f2 não tem entrada na contagem retornada: mostra 0, não quebra
+    expect(wrapper.text()).toContain('Em andamento: 0');
+  });
+
+  it('dono (super_admin da matriz) pede a contagem cruzando todas as filiais', async () => {
+    mount(FuncionariosView, {
+      global: {
+        plugins: [
+          createTestingPinia({
+            initialState: { auth: { user: { organizacao_id: 'matriz-master', role: 'super_admin' } } },
+          }),
+        ],
+        stubs: { AppLayout: AppLayoutStub },
+      },
+    });
+    await flushPromises();
+
+    expect(buscarContagemChamados).toHaveBeenCalledWith('matriz-master', true, undefined);
   });
 });

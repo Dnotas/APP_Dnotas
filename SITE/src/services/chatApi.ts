@@ -15,10 +15,10 @@ function nomeDoAnexo(arquivo: File | Blob): string {
   return 'audio.webm';
 }
 
-export async function buscarConversasAtendimento(filialId: string, params?: Record<string, string>) {
+export async function buscarConversasAtendimento(filialId: string, params?: Record<string, string>, token?: string) {
   const query = params ? `?${new URLSearchParams(params).toString()}` : '';
   const response = await fetch(`${baseUrl()}/api/chat/conversations/attendance/${filialId}${query}`, {
-    headers: { 'Content-Type': 'application/json' },
+    headers: headersComToken(token, { 'Content-Type': 'application/json' }),
   });
   return response.json();
 }

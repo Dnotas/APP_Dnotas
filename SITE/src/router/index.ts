@@ -70,8 +70,26 @@ const router = createRouter({
   ]
 })
 
-// Sem autenticação - acesso direto
-router.beforeEach((to, from, next) => {
+router.beforeEach((to, _from, next) => {
+  const authStore = useAuthStore()
+
+  if (to.name === 'login') {
+    return authStore.isAuthenticated ? next('/dashboard') : next()
+  }
+
+  if (to.meta.requiresAuth && !authStore.isAuthenticated) {
+    return next('/login')
+  }
+
+  if (to.meta.requiresAdmin) {
+    const user = authStore.user
+    const isMatrizAdmin =
+      user?.organizacao_id === 'matriz-master' && ['admin', 'super_admin'].includes(user?.role ?? '')
+    if (!isMatrizAdmin) {
+      return next('/dashboard')
+    }
+  }
+
   next()
 })
 

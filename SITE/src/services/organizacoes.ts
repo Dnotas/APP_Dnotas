@@ -40,7 +40,7 @@ export interface FuncionarioCreate {
   senha: string
   cargo: string
   organizacao_id: string
-  role: 'admin' | 'manager' | 'operator'
+  role: 'super_admin' | 'admin' | 'manager' | 'operator'
 }
 
 export interface OrganizacaoCreate {
@@ -116,6 +116,7 @@ class OrganizacoesService {
 
       return {
         success: true,
+        token: authData.session?.access_token,
         funcionario: {
           ...funcionarioData,
           auth_user_id: authData.user.id,
@@ -237,28 +238,78 @@ class OrganizacoesService {
     }
   }
 
-  // Criar funcionário
-  async criarFuncionario(funcionario: FuncionarioCreate) {
+  // Criar funcionário com login de verdade (Auth + registro), via backend
+  // (precisa da service_role key, que só pode viver no servidor)
+  async criarFuncionario(funcionario: FuncionarioCreate, token?: string) {
     try {
-      console.log('OrganizacoesService: Criando funcionário:', funcionario)
-      
-      const { data, error } = await supabase
-        .from('funcionarios')
-        .insert([{
-          ...funcionario,
-          ativo: true
-        }])
-        .select()
-        .single()
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/admin/funcionarios`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify(funcionario)
+      })
 
-      console.log('OrganizacoesService: Resposta criar funcionário:', { data, error })
+      const data = await response.json()
 
-      if (error) throw error
+      if (!response.ok || !data.success) {
+        return { success: false, error: data.error || 'Erro ao criar funcionário' }
+      }
 
-      return { success: true, funcionario: data }
+      return { success: true, funcionario: data.data }
     } catch (error) {
       console.error('Erro ao criar funcionário:', error)
       return { success: false, error: 'Erro ao criar funcionário' }
+    }
+  }
+
+  // Atualizar dados de um funcionário (edição ou ativar/desativar)
+  async atualizarFuncionario(id: string, updates: Partial<Funcionario>, token?: string) {
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/admin/funcionarios/${id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify(updates)
+      })
+
+      const data = await response.json()
+
+      if (!response.ok || !data.success) {
+        return { success: false, error: data.error || 'Erro ao atualizar funcionário' }
+      }
+
+      return { success: true, funcionario: data.data }
+    } catch (error) {
+      console.error('Erro ao atualizar funcionário:', error)
+      return { success: false, error: 'Erro ao atualizar funcionário' }
+    }
+  }
+
+  // Quantidade de chamados em andamento e finalizados por funcionário.
+  // todasFiliais só tem efeito de verdade quando o token é de um super_admin
+  // (o backend ignora o parâmetro e escopa pela própria organização caso
+  // contrário) — ver verificarFuncionarioAdmin em APIS_APP.
+  async buscarContagemChamados(organizacaoId: string, todasFiliais = false, token?: string) {
+    try {
+      const query = new URLSearchParams({ organizacao_id: organizacaoId, todas_filiais: String(todasFiliais) })
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/admin/funcionarios/contagem-chamados?${query}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      })
+
+      const data = await response.json()
+
+      if (!response.ok || !data.success) {
+        return { success: false, error: data.error || 'Erro ao buscar contagem de chamados' }
+      }
+
+      return { success: true, contagem: data.data }
+    } catch (error) {
+      console.error('Erro ao buscar contagem de chamados:', error)
+      return { success: false, error: 'Erro ao buscar contagem de chamados' }
     }
   }
 

@@ -436,12 +436,17 @@ function aoReceberConversa(linha: Partial<Conversa> & { id: string }) {
   }
 }
 
+// Dono (super_admin da matriz) vê os chamados de todas as filiais, não só
+// a dele — o backend confere o token antes de aplicar isso.
+const ehDono = computed(() => authStore.user?.organizacao_id === 'matriz-master' && authStore.user?.role === 'super_admin')
+
 // Métodos principais
 const carregarConversas = async () => {
   if (!filialId.value) return
   loading.value = true
   try {
-    const data = await chatApi.buscarConversasAtendimento(filialId.value)
+    const params = ehDono.value ? { todas_filiais: 'true' } : undefined
+    const data = await chatApi.buscarConversasAtendimento(filialId.value, params, authStore.token || undefined)
     conversas.value = data.data || []
   } catch (error) {
     console.error('Erro ao carregar conversas:', error)

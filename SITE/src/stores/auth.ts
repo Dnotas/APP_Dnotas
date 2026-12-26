@@ -32,9 +32,9 @@ export const useAuthStore = defineStore('auth', () => {
       
       if (response.success && response.funcionario) {
         user.value = response.funcionario
-        token.value = response.token || 'mock-token' // Adicionar token mock por enquanto
+        token.value = response.token || null
         localStorage.setItem('auth_user', JSON.stringify(response.funcionario))
-        localStorage.setItem('auth_token', token.value)
+        if (token.value) localStorage.setItem('auth_token', token.value)
         
         console.log('AuthStore: Login realizado com sucesso:', response.funcionario)
         return true

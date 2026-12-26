@@ -51,6 +51,13 @@ describe('buscarConversasAtendimento', () => {
     const chamada = (global.fetch as any).mock.calls[0];
     expect(chamada[0]).toContain('/api/chat/conversations/attendance/f1');
   });
+
+  it('manda todas_filiais na query e o token no header quando informados', async () => {
+    await buscarConversasAtendimento('f1', { todas_filiais: 'true' }, 'tok123');
+    const chamada = (global.fetch as any).mock.calls[0];
+    expect(chamada[0]).toContain('todas_filiais=true');
+    expect(chamada[1].headers['Authorization']).toBe('Bearer tok123');
+  });
 });
 
 describe('buscarMensagens', () => {
