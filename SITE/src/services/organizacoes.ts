@@ -3,7 +3,13 @@ import { createClient } from '@supabase/supabase-js'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://cqqeylhspmpilzgmqfiu.supabase.co'
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNxcWV5bGhzcG1waWx6Z21xZml1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTk1MTgxNTcsImV4cCI6MjA3NTA5NDE1N30.sPk51xxT7KBFp0_KC674PS62nwXNtBpo7UCKRm6ZEeY'
 
-const supabase = createClient(supabaseUrl, supabaseKey)
+// Exportado porque o authStore precisa chamar setSession/onAuthStateChange
+// neste MESMO client — é ele quem faz signInWithPassword() no login() abaixo,
+// então é o único que recebe o TOKEN_REFRESHED automático do autoRefreshToken
+// (ligado por padrão aqui). Sem isso, o access_token (dura só 1h) nunca era
+// renovado e toda ação admin (contagem de chamados, criar funcionário, etc.)
+// passava a voltar 401 depois de 1h logado.
+export const supabase = createClient(supabaseUrl, supabaseKey)
 
 export interface Organizacao {
   id: string
@@ -118,6 +124,7 @@ class OrganizacoesService {
       return {
         success: true,
         token: authData.session?.access_token,
+        refreshToken: authData.session?.refresh_token,
         funcionario: {
           ...funcionarioData,
           auth_user_id: authData.user.id,
@@ -223,7 +230,7 @@ class OrganizacoesService {
         .from('funcionarios')
         .select(`
           id, nome, email, cargo, role, ativo, ultimo_login, created_at,
-          organizacoes(nome)
+          organizacao_id, organizacoes(nome)
         `)
         .eq('organizacao_id', organizacaoId)
         .order('nome')

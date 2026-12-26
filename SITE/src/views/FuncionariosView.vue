@@ -5,17 +5,17 @@
       <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div class="min-w-0">
           <h1 class="text-2xl font-semibold tracking-tight text-dn-textPrimary sm:text-3xl">
-            Gestão de Funcionários
+            Gestão do Time
           </h1>
           <p class="mt-1 text-sm text-dn-textSecondary">
-            Gerencie funcionários de todas as filiais
+            Gerencie o time de todas as filiais
           </p>
         </div>
         <DnButton variant="primary" @click="showCreateModal = true">
           <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
           </svg>
-          Novo Funcionário
+          Novo no Time
         </DnButton>
       </div>
 
@@ -64,7 +64,7 @@
         </div>
       </DnCard>
 
-      <!-- Lista de funcionários -->
+      <!-- Lista do time -->
       <DnCard v-if="filteredFuncionarios.length > 0" :padded="false">
         <ul class="divide-y divide-dn-border">
           <li
@@ -103,7 +103,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <DnButton variant="secondary" aria-label="Editar funcionário" @click="editFuncionario(funcionario)">
+              <DnButton variant="secondary" aria-label="Editar membro do time" @click="editFuncionario(funcionario)">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                 </svg>
@@ -111,7 +111,7 @@
               </DnButton>
               <DnButton
                 variant="secondary"
-                :aria-label="funcionario.ativo ? 'Desativar funcionário' : 'Ativar funcionário'"
+                :aria-label="funcionario.ativo ? 'Desativar membro do time' : 'Ativar membro do time'"
                 @click="toggleFuncionarioStatus(funcionario)"
               >
                 <svg v-if="funcionario.ativo" class="h-4 w-4 text-danger-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -135,13 +135,13 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
             </svg>
           </div>
-          <h2 class="mt-4 text-base font-semibold text-dn-textPrimary">Nenhum funcionário encontrado</h2>
+          <h2 class="mt-4 text-base font-semibold text-dn-textPrimary">Nenhum membro do time encontrado</h2>
           <p class="mt-1 text-sm text-dn-textSecondary">
-            Ajuste a busca ou os filtros, ou comece criando um novo funcionário.
+            Ajuste a busca ou os filtros, ou comece adicionando alguém ao time.
           </p>
           <div class="mt-6">
             <DnButton variant="primary" @click="showCreateModal = true">
-              Novo Funcionário
+              Novo no Time
             </DnButton>
           </div>
         </div>
@@ -151,7 +151,7 @@
     <!-- Modal de criação/edição -->
     <DnModal :modelValue="showCreateModal || showEditModal" @update:modelValue="(v: boolean) => { if (!v) closeModal() }">
       <h3 class="text-lg font-semibold text-dn-textPrimary">
-        {{ showCreateModal ? 'Novo Funcionário' : 'Editar Funcionário' }}
+        {{ showCreateModal ? 'Novo no Time' : 'Editar Membro do Time' }}
       </h3>
       <form id="funcionario-form" class="mt-5 space-y-4" @submit.prevent="saveFuncionario">
         <DnInput id="nome" v-model="formData.nome" label="Nome completo *" type="text" required placeholder="Nome completo" />

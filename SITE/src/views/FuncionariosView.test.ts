@@ -94,12 +94,12 @@ describe('FuncionariosView', () => {
   it('mostra o estado vazio quando nada bate com a busca', async () => {
     const wrapper = await montar();
     await wrapper.find('#search').setValue('inexistente');
-    expect(wrapper.text()).toContain('Nenhum funcionário encontrado');
+    expect(wrapper.text()).toContain('Nenhum membro do time encontrado');
   });
 
   it('ativar/desativar persiste de verdade via atualizarFuncionario', async () => {
     const wrapper = await montar();
-    await wrapper.find('[aria-label="Desativar funcionário"]').trigger('click');
+    await wrapper.find('[aria-label="Desativar membro do time"]').trigger('click');
     await flushPromises();
 
     expect(atualizarFuncionario).toHaveBeenCalledWith('f1', { ativo: false }, undefined);
@@ -109,7 +109,7 @@ describe('FuncionariosView', () => {
   it('não desativa na tela quando o backend recusa', async () => {
     atualizarFuncionario.mockResolvedValueOnce({ success: false, error: 'Falha' });
     const wrapper = await montar();
-    await wrapper.find('[aria-label="Desativar funcionário"]').trigger('click');
+    await wrapper.find('[aria-label="Desativar membro do time"]').trigger('click');
     await flushPromises();
 
     expect(wrapper.text()).toContain('Ativo');

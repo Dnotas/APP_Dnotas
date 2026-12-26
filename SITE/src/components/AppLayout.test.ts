@@ -62,17 +62,17 @@ describe('AppLayout', () => {
     expect(wrapper.text()).not.toContain('3');
   });
 
-  it('mostra os itens de admin (Filiais, Funcionários) só quando organizacao_id é matriz-master e role é admin/super_admin', () => {
+  it('mostra os itens de admin (Filiais, Time) só quando organizacao_id é matriz-master e role é admin/super_admin', () => {
     const admin = montar({ nome: 'Admin', organizacao_id: 'matriz-master', role: 'admin' });
     expect(admin.text()).toContain('Gestão de Filiais');
-    expect(admin.text()).toContain('Funcionários');
+    expect(admin.text()).toContain('Time');
 
     const superAdmin = montar({ nome: 'Admin', organizacao_id: 'matriz-master', role: 'super_admin' });
     expect(superAdmin.text()).toContain('Gestão de Filiais');
 
     const filial = montar({ nome: 'Op', organizacao_id: 'filial-x', role: 'admin' });
     expect(filial.text()).not.toContain('Gestão de Filiais');
-    expect(filial.text()).not.toContain('Funcionários');
+    expect(filial.text()).not.toContain('Time');
 
     const operadorMatriz = montar({ nome: 'Op', organizacao_id: 'matriz-master', role: 'operator' });
     expect(operadorMatriz.text()).not.toContain('Gestão de Filiais');

@@ -195,7 +195,7 @@ const navigation = computed(() => {
     return [
       { name: 'admin-dashboard', label: 'Dashboard Admin', href: '/admin/dashboard', icon: HomeIcon },
       { name: 'admin-filiais', label: 'Gestão de Filiais', href: '/admin/filiais', icon: OfficeBuildingIcon },
-      { name: 'admin-funcionarios', label: 'Funcionários', href: '/admin/funcionarios', icon: UserGroupIcon },
+      { name: 'admin-funcionarios', label: 'Time', href: '/admin/funcionarios', icon: UserGroupIcon },
       itemChat,
       { name: 'clients', label: 'Clientes', href: '/clients', icon: UsersIcon },
       { name: 'reports', label: 'Relatórios', href: '/reports', icon: DocumentReportIcon },
