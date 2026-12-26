@@ -143,7 +143,11 @@ router.get('/funcionarios/contagem-chamados', verificarAdmin, async (req, res) =
             return res.status(403).json({ success: false, error: 'Sem permissão para ver essa organização' });
         }
 
-        const { data, error } = await supabase.rpc('contar_chamados_por_funcionario', {
+        // Só pode ser chamada com a service_role key (ver
+        // sql/16_dono_todas_filiais_e_contagem_chamados.sql) — a anon key é
+        // pública e, sem essa trava, daria pra pedir p_todas_filiais = true
+        // direto via PostgREST sem nunca passar pela checagem acima.
+        const { data, error } = await supabaseAdmin.rpc('contar_chamados_por_funcionario', {
             p_organizacao_id: organizacao_id,
             p_todas_filiais: todasFiliais
         });

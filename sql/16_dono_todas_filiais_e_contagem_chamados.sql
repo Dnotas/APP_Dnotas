@@ -85,3 +85,17 @@ BEGIN
     GROUP BY f.id;
 END;
 $$ LANGUAGE plpgsql;
+
+-- 3. As duas funções acima só podem ser chamadas pelo backend (service_role).
+-- Sem isso, qualquer um com a anon key do projeto (que já é pública, vai no
+-- bundle do site) conseguiria chamar a RPC direto via PostgREST e pedir
+-- p_filial_id/p_todas_filiais = NULL/true por conta própria, pulando por
+-- completo a checagem de super_admin que o backend faz antes de decidir
+-- esses valores. buscar_conversas_atendimento já existia sem essa trava —
+-- mas antes só dava pra ver uma filial de cada vez; agora que ela aceita
+-- "todas as filiais", o mesmo buraco vira uma fuga de dados bem maior.
+REVOKE EXECUTE ON FUNCTION buscar_conversas_atendimento(VARCHAR, VARCHAR, VARCHAR, INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION buscar_conversas_atendimento(VARCHAR, VARCHAR, VARCHAR, INTEGER, INTEGER) TO service_role;
+
+REVOKE EXECUTE ON FUNCTION contar_chamados_por_funcionario(VARCHAR, BOOLEAN) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION contar_chamados_por_funcionario(VARCHAR, BOOLEAN) TO service_role;

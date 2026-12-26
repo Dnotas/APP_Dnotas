@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const { chatUploadFileFilter } = require('../services/chatFileFilter');
 const { enviarPushNovaMensagem } = require('../services/chatPush');
 const { obterSuperAdminDoToken } = require('../middleware/verificarAdmin');
+const { supabaseAdmin } = require('../config/supabaseAdmin');
 const router = express.Router();
 
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -308,7 +309,12 @@ router.get('/conversations/attendance/:filial_id', async (req, res) => {
       if (superAdmin) filialParaConsulta = null;
     }
 
-    const { data, error } = await supabase.rpc('buscar_conversas_atendimento', {
+    // buscar_conversas_atendimento só pode ser chamada com a service_role key
+    // (ver sql/16_dono_todas_filiais_e_contagem_chamados.sql) — a anon key é
+    // pública (vai no bundle do site) e, sem essa trava, qualquer um poderia
+    // chamar a RPC direto via PostgREST com p_filial_id = null e pular por
+    // completo a checagem de super_admin feita acima.
+    const { data, error } = await supabaseAdmin.rpc('buscar_conversas_atendimento', {
       p_filial_id: filialParaConsulta,
       p_funcionario_id: funcionario_id || null,
       p_status: status || null,
