@@ -10,6 +10,7 @@ const clientFiliaisRoutes = require('../routes/client-filiais');
 const authAppRoutes = require('../routes/auth-app');
 const chatRoutes = require('../routes/chat');
 const adminRoutes = require('../routes/admin');
+const funcionariosRoutes = require('../routes/funcionarios');
 require('dotenv').config();
 
 const app = express();
@@ -72,6 +73,11 @@ app.use('/api/chat', chatRoutes);
 
 // Rotas administrativas (criação/edição de funcionários, contagem de chamados)
 app.use('/api/admin', adminRoutes);
+
+// Rota de funcionários (hoje só o toggle de status online/offline do próprio
+// atendente — o resto do antigo funcionarios.js foi substituído por
+// routes/admin.js, que lida com login real via Supabase Auth)
+app.use('/api/funcionarios', funcionariosRoutes);
 
 // Middleware de log simples
 app.use((req, res, next) => {
