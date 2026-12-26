@@ -118,6 +118,12 @@ describe('ChatView', () => {
     __dispararConversa({ id: 'c1', titulo: 'Suporte', status: 'em_atendimento', atendente_nome: 'Eu' });
     await wrapper.vm.$nextTick();
 
+    // tela começa na aba Aguardando; uma conversa em_atendimento só aparece
+    // na aba Atendendo
+    const abaAtendendo = wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Atendendo'));
+    await abaAtendendo!.trigger('click');
+    await wrapper.vm.$nextTick();
+
     await wrapper.find('.cursor-pointer').trigger('click');
     await flushPromises();
 
@@ -146,6 +152,12 @@ describe('ChatView', () => {
     const wrapper = mount(ChatView, { global: { plugins: [createTestingPinia()] } });
     const { __dispararConversa, __dispararMensagem } = await import('@/composables/useChatRealtime') as any;
     __dispararConversa({ id: 'c1', titulo: 'Suporte', status: 'em_atendimento', atendente_nome: 'Eu' });
+    await wrapper.vm.$nextTick();
+
+    // tela começa na aba Aguardando; uma conversa em_atendimento só aparece
+    // na aba Atendendo
+    const abaAtendendo = wrapper.findAll('[role="tab"]').find((t) => t.text().includes('Atendendo'));
+    await abaAtendendo!.trigger('click');
     await wrapper.vm.$nextTick();
 
     await wrapper.find('.cursor-pointer').trigger('click');

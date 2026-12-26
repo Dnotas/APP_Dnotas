@@ -324,10 +324,10 @@ const atendimentoGlobal = inject<{
 
 // Estado reativo
 const searchQuery = ref('')
-// '' = nenhuma aba filtra (mantém o comportamento antigo do dropdown "Todos
-// os status" como estado inicial); vira 'aberto'/'em_atendimento'/'finalizado'
-// ao clicar numa aba do DnTabs.
-const abaAtiva = ref('')
+// Começa em 'aberto' (Aguardando): com '' (sem filtro) os finalizados
+// apareciam misturados com os em aberto logo ao entrar na tela, dando a
+// impressão de que a tela "abria direto nos finalizados" (bug relatado).
+const abaAtiva = ref('aberto')
 const filtroPrioridade = ref('')
 const conversas = ref<Conversa[]>([])
 const conversaSelecionada = ref<Conversa | null>(null)
