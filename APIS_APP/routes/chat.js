@@ -7,7 +7,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { chatUploadFileFilter } = require('../services/chatFileFilter');
 const { enviarPushNovaMensagem } = require('../services/chatPush');
-const { obterSuperAdminDoToken } = require('../middleware/verificarAdmin');
+const { obterSuperAdminDoToken, verificarFuncionario } = require('../middleware/verificarAdmin');
 const { supabaseAdmin } = require('../config/supabaseAdmin');
 const router = express.Router();
 
@@ -342,27 +342,25 @@ router.get('/conversations/attendance/:filial_id', async (req, res) => {
 });
 
 // 6. ASSUMIR ATENDIMENTO
-router.post('/conversations/:conversa_id/assume', async (req, res) => {
+router.post('/conversations/:conversa_id/assume', verificarFuncionario, async (req, res) => {
   try {
     const { conversa_id } = req.params;
-    const { funcionario_id, funcionario_nome } = req.body;
-
-    if (!funcionario_id || !funcionario_nome) {
-      return res.status(400).json({
-        success: false,
-        error: 'ID e nome do funcionário são obrigatórios'
-      });
-    }
 
     // assumir_atendimento dá UPDATE em funcionarios (contador de conversas
     // ativas) por dentro — desde que a escrita em funcionarios foi travada
     // pra só o backend (sql/16_dono_todas_filiais_e_contagem_chamados.sql),
     // chamar essa RPC com a chave anon quebra com "permission denied for
     // table funcionarios" (achado testando o botão Assumir ao vivo).
+    //
+    // A identidade vem do token (verificarFuncionario), não mais do corpo
+    // da requisição: com a RPC rodando via service_role (ignora toda
+    // permissão do banco), confiar no funcionario_id enviado pelo cliente
+    // deixava qualquer um — sem estar logado — se passar por qualquer
+    // funcionário (achado em revisão de segurança).
     const { data, error } = await supabaseAdmin.rpc('assumir_atendimento', {
       p_conversa_id: conversa_id,
-      p_funcionario_id: funcionario_id,
-      p_funcionario_nome: funcionario_nome
+      p_funcionario_id: req.funcionario.id,
+      p_funcionario_nome: req.funcionario.nome
     });
 
     if (error) {
@@ -370,7 +368,7 @@ router.post('/conversations/:conversa_id/assume', async (req, res) => {
     }
 
     if (data) {
-      console.log(`👤 ${funcionario_nome} assumiu atendimento da conversa ${conversa_id}`);
+      console.log(`👤 ${req.funcionario.nome} assumiu atendimento da conversa ${conversa_id}`);
       
       res.json({
         success: true,
@@ -509,23 +507,17 @@ router.post('/messages/read-staff/:conversa_id', async (req, res) => {
 });
 
 // 9. FINALIZAR CONVERSA
-router.post('/conversations/:conversa_id/finalize', async (req, res) => {
+router.post('/conversations/:conversa_id/finalize', verificarFuncionario, async (req, res) => {
   try {
     const { conversa_id } = req.params;
-    const { funcionario_id, mensagem_final } = req.body;
-
-    if (!funcionario_id) {
-      return res.status(400).json({
-        success: false,
-        error: 'ID do funcionário é obrigatório'
-      });
-    }
+    const { mensagem_final } = req.body;
 
     // Mesmo motivo do assumir_atendimento acima: finalizar_conversa também
-    // dá UPDATE em funcionarios por dentro.
+    // dá UPDATE em funcionarios por dentro. Identidade vem do token
+    // (verificarFuncionario), não do corpo — mesmo motivo do assume.
     const { data, error } = await supabaseAdmin.rpc('finalizar_conversa', {
       p_conversa_id: conversa_id,
-      p_funcionario_id: funcionario_id,
+      p_funcionario_id: req.funcionario.id,
       p_mensagem_final: mensagem_final || null
     });
 
@@ -534,7 +526,7 @@ router.post('/conversations/:conversa_id/finalize', async (req, res) => {
     }
 
     if (data) {
-      console.log(`✅ Conversa ${conversa_id} finalizada pelo funcionário ${funcionario_id}`);
+      console.log(`✅ Conversa ${conversa_id} finalizada pelo funcionário ${req.funcionario.id}`);
       
       res.json({
         success: true,

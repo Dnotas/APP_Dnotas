@@ -59,4 +59,40 @@ async function obterSuperAdminDoToken(token) {
     return funcionario;
 }
 
-module.exports = { verificarAdmin, obterSuperAdminDoToken };
+// Confere o Bearer token igual verificarAdmin, mas sem exigir role
+// admin/super_admin — usado em rotas que qualquer funcionário ativo pode
+// chamar (ex.: assumir/finalizar o próprio atendimento). Sem isso, rotas
+// que viraram service_role (bypassa toda permissão do banco) confiavam
+// cegamente no funcionario_id enviado no corpo da requisição — qualquer um,
+// sem estar logado, conseguia se passar por qualquer funcionário (achado em
+// revisão de segurança depois de trocar assumir_atendimento/
+// finalizar_conversa pra supabaseAdmin).
+async function verificarFuncionario(req, res, next) {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+
+    if (!token) {
+        return res.status(401).json({ success: false, error: 'Token de autenticação ausente' });
+    }
+
+    const { data: userData, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !userData?.user) {
+        return res.status(401).json({ success: false, error: 'Token inválido ou expirado' });
+    }
+
+    const { data: funcionario, error: funcionarioError } = await supabase
+        .from('funcionarios')
+        .select('id, nome, email, role, ativo, organizacao_id')
+        .eq('auth_user_id', userData.user.id)
+        .eq('ativo', true)
+        .single();
+
+    if (funcionarioError || !funcionario) {
+        return res.status(403).json({ success: false, error: 'Funcionário não encontrado ou inativo' });
+    }
+
+    req.funcionario = funcionario;
+    next();
+}
+
+module.exports = { verificarAdmin, obterSuperAdminDoToken, verificarFuncionario };

@@ -405,3 +405,82 @@ describe('GET /conversations/attendance/:filial_id - todas_filiais (dono vê tud
     expect(rpc).toHaveBeenCalledWith('buscar_conversas_atendimento', expect.objectContaining({ p_filial_id: null }));
   });
 });
+
+function chainEqSingle(resultado) {
+  const node = { eq: () => node, single: async () => resultado };
+  return node;
+}
+
+function funcionarioLogadoMock(funcionario, authUserId = 'auth-1') {
+  const getUser = jest.fn().mockResolvedValue({ data: { user: { id: authUserId } }, error: null });
+  const from = jest.fn().mockReturnValue({
+    select: () => chainEqSingle({ data: funcionario, error: null }),
+  });
+  return { from, auth: { getUser } };
+}
+
+describe('POST /conversations/:conversa_id/assume', () => {
+  it('rejeita sem token', async () => {
+    const app = appComChatRouter({ from: jest.fn(), auth: { getUser: jest.fn() }, rpc: jest.fn() });
+
+    const res = await request(app)
+      .post('/api/chat/conversations/c1/assume')
+      .send({ funcionario_id: 'qualquer-um', funcionario_nome: 'Invasor' });
+
+    expect(res.status).toBe(401);
+  });
+
+  it('usa a identidade do token, ignorando funcionario_id/nome do corpo (evita se passar por outro funcionário)', async () => {
+    const rpc = jest.fn().mockResolvedValue({ data: true, error: null });
+    const supabaseMock = {
+      ...funcionarioLogadoMock({ id: 'f-real', nome: 'Funcionário Real', role: 'operator', ativo: true, organizacao_id: 'org-1' }),
+      rpc,
+    };
+    const app = appComChatRouter(supabaseMock);
+
+    const res = await request(app)
+      .post('/api/chat/conversations/c1/assume')
+      .set('Authorization', 'Bearer tok-valido')
+      .send({ funcionario_id: 'outro-funcionario-forjado', funcionario_nome: 'Invasor' });
+
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('assumir_atendimento', {
+      p_conversa_id: 'c1',
+      p_funcionario_id: 'f-real',
+      p_funcionario_nome: 'Funcionário Real',
+    });
+  });
+});
+
+describe('POST /conversations/:conversa_id/finalize', () => {
+  it('rejeita sem token', async () => {
+    const app = appComChatRouter({ from: jest.fn(), auth: { getUser: jest.fn() }, rpc: jest.fn() });
+
+    const res = await request(app)
+      .post('/api/chat/conversations/c1/finalize')
+      .send({ funcionario_id: 'qualquer-um' });
+
+    expect(res.status).toBe(401);
+  });
+
+  it('usa a identidade do token, ignorando funcionario_id do corpo', async () => {
+    const rpc = jest.fn().mockResolvedValue({ data: true, error: null });
+    const supabaseMock = {
+      ...funcionarioLogadoMock({ id: 'f-real', nome: 'Funcionário Real', role: 'operator', ativo: true, organizacao_id: 'org-1' }),
+      rpc,
+    };
+    const app = appComChatRouter(supabaseMock);
+
+    const res = await request(app)
+      .post('/api/chat/conversations/c1/finalize')
+      .set('Authorization', 'Bearer tok-valido')
+      .send({ funcionario_id: 'outro-funcionario-forjado', mensagem_final: 'tchau' });
+
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('finalizar_conversa', {
+      p_conversa_id: 'c1',
+      p_funcionario_id: 'f-real',
+      p_mensagem_final: 'tchau',
+    });
+  });
+});
