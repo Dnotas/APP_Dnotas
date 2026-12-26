@@ -95,4 +95,16 @@ async function verificarFuncionario(req, res, next) {
     next();
 }
 
-module.exports = { verificarAdmin, obterSuperAdminDoToken, verificarFuncionario };
+// Matriz não tem organizacao_id em formato de UUID (é a string 'matriz-master',
+// o id de verdade da única linha hoje em `organizacoes`) — mas colunas de
+// filial_id em outras tabelas (chat_conversations, solicitacoes_relatorios)
+// referenciam `filiais`, uma tabela DIFERENTE cuja linha da matriz tem este
+// UUID fixo. As duas tabelas hoje têm só essa linha cada (matriz), e este é
+// o mapeamento manual entre as duas usado em todo o backend.
+const MATRIZ_FILIAL_ID = '11111111-1111-1111-1111-111111111111';
+
+function filialDoFuncionario(funcionario) {
+    return funcionario.organizacao_id === 'matriz-master' ? MATRIZ_FILIAL_ID : funcionario.organizacao_id;
+}
+
+module.exports = { verificarAdmin, obterSuperAdminDoToken, verificarFuncionario, MATRIZ_FILIAL_ID, filialDoFuncionario };

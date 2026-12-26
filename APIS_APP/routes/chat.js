@@ -7,19 +7,13 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { chatUploadFileFilter } = require('../services/chatFileFilter');
 const { enviarPushNovaMensagem } = require('../services/chatPush');
-const { obterSuperAdminDoToken, verificarFuncionario } = require('../middleware/verificarAdmin');
+const { obterSuperAdminDoToken, verificarFuncionario, filialDoFuncionario } = require('../middleware/verificarAdmin');
 const { supabaseAdmin } = require('../config/supabaseAdmin');
 const router = express.Router();
 
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_ANON_KEY;
 const supabase = createClient(supabaseUrl, supabaseKey);
-
-// Mesmo valor fixo usado no SITE (ChatView.vue) pra mapear a matriz pra um
-// filial_id de verdade nas conversas — a matriz não tem organizacao_id em
-// formato de UUID (é a string 'matriz-master'), mas chat_conversations.
-// filial_id é UUID.
-const MATRIZ_FILIAL_ID = '11111111-1111-1111-1111-111111111111';
 
 // Usado depois de verificarFuncionario em rotas que agem sobre UMA conversa
 // específica (assumir/finalizar) — confere que a conversa é da mesma filial
@@ -40,11 +34,7 @@ async function verificarAcessoConversa(req, res, next) {
     return res.status(404).json({ success: false, error: 'Conversa não encontrada' });
   }
 
-  const filialDoFuncionario = req.funcionario.organizacao_id === 'matriz-master'
-    ? MATRIZ_FILIAL_ID
-    : req.funcionario.organizacao_id;
-
-  const podeAcessar = req.funcionario.role === 'super_admin' || conversa.filial_id === filialDoFuncionario;
+  const podeAcessar = req.funcionario.role === 'super_admin' || conversa.filial_id === filialDoFuncionario(req.funcionario);
 
   if (!podeAcessar) {
     return res.status(404).json({ success: false, error: 'Conversa não encontrada' });

@@ -11,6 +11,8 @@ const authAppRoutes = require('../routes/auth-app');
 const chatRoutes = require('../routes/chat');
 const adminRoutes = require('../routes/admin');
 const funcionariosRoutes = require('../routes/funcionarios');
+const { verificarFuncionario, filialDoFuncionario } = require('../middleware/verificarAdmin');
+const { mascararCnpj } = require('./lib/cnpj');
 require('dotenv').config();
 
 const app = express();
@@ -155,7 +157,7 @@ app.post('/vendas_hoje', async (req, res) => {
         throw error;
       }
       result = data;
-      console.log(`Vendas atualizadas para CNPJ: ${cnpj}, Total: R$ ${total_vendas.toFixed(2)}`);
+      console.log(`Vendas atualizadas para CNPJ: ${mascararCnpj(cnpj)}, Total: R$ ${total_vendas.toFixed(2)}`);
     } else {
       // Criar novo registro
       const { data, error } = await supabase
@@ -178,7 +180,7 @@ app.post('/vendas_hoje', async (req, res) => {
         throw error;
       }
       result = data;
-      console.log(`Novas vendas criadas para CNPJ: ${cnpj}, Total: R$ ${total_vendas.toFixed(2)}`);
+      console.log(`Novas vendas criadas para CNPJ: ${mascararCnpj(cnpj)}, Total: R$ ${total_vendas.toFixed(2)}`);
     }
 
     res.json({
@@ -204,8 +206,7 @@ app.post('/vendas_hoje', async (req, res) => {
     console.error('Erro ao processar vendas:', error);
     res.status(500).json({
       success: false,
-      error: 'Erro interno do servidor',
-      details: error.message
+      error: 'Erro interno do servidor'
     });
   }
 });
@@ -246,8 +247,7 @@ app.get('/api/relatorios/vendas/:cnpj', async (req, res) => {
     console.error('Erro ao buscar vendas:', error);
     res.status(500).json({
       success: false,
-      error: 'Erro interno do servidor',
-      details: error.message
+      error: 'Erro interno do servidor'
     });
   }
 });
@@ -260,8 +260,7 @@ app.post('/api/solicitacoes/relatorio', async (req, res) => {
       data_inicio,
       data_fim,
       tipo_periodo,
-      observacoes = null,
-      filial_id = null
+      observacoes = null
     } = req.body;
 
     // Validação básica
@@ -272,11 +271,22 @@ app.post('/api/solicitacoes/relatorio', async (req, res) => {
       });
     }
 
+    // filial_id vem do cadastro do cliente, nunca do corpo da requisição —
+    // o app nunca mandou esse campo (sempre ficava null, escondendo toda
+    // solicitação dos filtros por filial do SITE), e mesmo se mandasse não
+    // dava pra confiar: deixaria qualquer um gravar a solicitação em
+    // qualquer filial só trocando o valor.
+    const { data: cliente } = await supabase
+      .from('clientes')
+      .select('filial_id')
+      .eq('cnpj', cliente_cnpj)
+      .maybeSingle();
+
     const { data, error } = await supabase
       .from('solicitacoes_relatorios')
       .insert([{
         cliente_cnpj,
-        filial_id,
+        filial_id: cliente?.filial_id ?? null,
         data_inicio,
         data_fim,
         tipo_periodo,
@@ -289,7 +299,7 @@ app.post('/api/solicitacoes/relatorio', async (req, res) => {
       throw error;
     }
 
-    console.log(`Nova solicitação de relatório - CNPJ: ${cliente_cnpj}, Período: ${data_inicio} a ${data_fim}`);
+    console.log(`Nova solicitação de relatório - CNPJ: ${mascararCnpj(cliente_cnpj)}, Período: ${data_inicio} a ${data_fim}`);
 
     res.json({
       success: true,
@@ -301,8 +311,7 @@ app.post('/api/solicitacoes/relatorio', async (req, res) => {
     console.error('Erro ao processar solicitação de relatório:', error);
     res.status(500).json({
       success: false,
-      error: 'Erro interno do servidor',
-      details: error.message
+      error: 'Erro interno do servidor'
     });
   }
 });
@@ -331,25 +340,24 @@ app.get('/api/solicitacoes/relatorio/:cnpj', async (req, res) => {
     console.error('Erro ao buscar solicitações de relatórios:', error);
     res.status(500).json({
       success: false,
-      error: 'Erro interno do servidor',
-      details: error.message
+      error: 'Erro interno do servidor'
     });
   }
 });
 
-// API para buscar todas as solicitações pendentes (para o SITE)
-app.get('/api/admin/solicitacoes/pendentes', async (req, res) => {
+// API para buscar todas as solicitações pendentes (para o SITE). filial_id
+// nunca vem de query param (dava pra qualquer um pedir a de outra filial) —
+// vem só do funcionário autenticado; dono/super_admin continua vendo tudo.
+app.get('/api/admin/solicitacoes/pendentes', verificarFuncionario, async (req, res) => {
   try {
-    const { filial_id } = req.query;
-
     let query = supabase
       .from('solicitacoes_relatorios')
       .select('*')
       .in('status', ['pendente', 'processando'])
       .order('data_solicitacao', { ascending: true });
 
-    if (filial_id) {
-      query = query.eq('filial_id', filial_id);
+    if (req.funcionario.role !== 'super_admin') {
+      query = query.eq('filial_id', filialDoFuncionario(req.funcionario));
     }
 
     const { data, error } = await query;
@@ -367,19 +375,17 @@ app.get('/api/admin/solicitacoes/pendentes', async (req, res) => {
     console.error('Erro ao buscar solicitações pendentes:', error);
     res.status(500).json({
       success: false,
-      error: 'Erro interno do servidor',
-      details: error.message
+      error: 'Erro interno do servidor'
     });
   }
 });
 
 // API para processar/preencher relatório (para o SITE)
-app.post('/api/admin/relatorios/processar/:solicitacao_id', async (req, res) => {
+app.post('/api/admin/relatorios/processar/:solicitacao_id', verificarFuncionario, async (req, res) => {
   try {
     const { solicitacao_id } = req.params;
     const {
-      relatorios_dados, // Array com os dados de cada dia
-      processado_por
+      relatorios_dados // Array com os dados de cada dia
     } = req.body;
 
     // Primeiro, buscar a solicitação
@@ -395,6 +401,23 @@ app.post('/api/admin/relatorios/processar/:solicitacao_id', async (req, res) => 
         error: 'Solicitação não encontrada'
       });
     }
+
+    // Mesmo isolamento por filial do GET acima — sem isso, um funcionário
+    // de qualquer filial conseguia processar (e ver os dados de vendas de)
+    // uma solicitação de outra filial só sabendo o id.
+    const podeAcessar = req.funcionario.role === 'super_admin'
+      || solicitacao.filial_id === filialDoFuncionario(req.funcionario);
+    if (!podeAcessar) {
+      return res.status(404).json({
+        success: false,
+        error: 'Solicitação não encontrada'
+      });
+    }
+
+    // processado_por vem do token, nunca do corpo — o corpo mandava
+    // 'Sistema' fixo (TODO antigo nunca resolvido) e nada impedia mandar
+    // qualquer outro nome.
+    const processado_por = req.funcionario.nome;
 
     // Atualizar status da solicitação para 'processando'
     await supabase
@@ -476,8 +499,7 @@ app.post('/api/admin/relatorios/processar/:solicitacao_id', async (req, res) => 
     console.error('Erro ao processar relatório:', error);
     res.status(500).json({
       success: false,
-      error: 'Erro interno do servidor',
-      details: error.message
+      error: 'Erro interno do servidor'
     });
   }
 });
@@ -506,8 +528,7 @@ app.get('/api/relatorios/processado/:solicitacao_id', async (req, res) => {
     console.error('Erro ao buscar relatório processado:', error);
     res.status(500).json({
       success: false,
-      error: 'Erro interno do servidor',
-      details: error.message
+      error: 'Erro interno do servidor'
     });
   }
 });
@@ -550,7 +571,7 @@ app.post('/api/fcm/register', async (req, res) => {
       console.error('❌ Erro ao persistir token FCM em clientes.fcm_token:', dbError);
     }
 
-    console.log(`📱 Token FCM registrado para CNPJ: ${cnpj} (${platform})`);
+    console.log(`📱 Token FCM registrado para CNPJ: ${mascararCnpj(cnpj)} (${platform})`);
     console.log(`🔥 Token: ${fcm_token.substring(0, 20)}...`);
     console.log(`📊 Total tokens registrados: ${fcmTokens.size}`);
 
@@ -571,18 +592,18 @@ app.post('/api/fcm/register', async (req, res) => {
 // Função para enviar notificação push REAL usando Firebase Admin SDK
 async function sendPushNotification(cnpj, title, body, data = {}) {
   try {
-    console.log(`🚀 Tentando enviar notificação para CNPJ: ${cnpj}`);
-    console.log(`📋 Tokens disponíveis: ${Array.from(fcmTokens.keys()).join(', ')}`);
+    console.log(`🚀 Tentando enviar notificação para CNPJ: ${mascararCnpj(cnpj)}`);
+    console.log(`📋 Tokens disponíveis: ${Array.from(fcmTokens.keys()).map(mascararCnpj).join(', ')}`);
     
     const tokenInfo = fcmTokens.get(cnpj);
     
     if (!tokenInfo) {
-      console.log(`❌ Token FCM não encontrado para CNPJ: ${cnpj}`);
+      console.log(`❌ Token FCM não encontrado para CNPJ: ${mascararCnpj(cnpj)}`);
       console.log(`📊 Total tokens registrados: ${fcmTokens.size}`);
       return false;
     }
     
-    console.log(`✅ Token encontrado para CNPJ: ${cnpj}`);
+    console.log(`✅ Token encontrado para CNPJ: ${mascararCnpj(cnpj)}`);
     console.log(`🔥 Token: ${tokenInfo.token.substring(0, 20)}...`);
 
     // Converter data para strings (FCM exige)
@@ -619,7 +640,7 @@ async function sendPushNotification(cnpj, title, body, data = {}) {
     // Enviar via Firebase Admin SDK
     const response = await admin.messaging().send(message);
 
-    console.log(`✅ Notificação REAL enviada para ${cnpj}:`);
+    console.log(`✅ Notificação REAL enviada para ${mascararCnpj(cnpj)}:`);
     console.log(`   📱 Token: ${tokenInfo.token.substring(0, 20)}...`);
     console.log(`   📋 Título: ${title}`);
     console.log(`   💬 Mensagem: ${body}`);
