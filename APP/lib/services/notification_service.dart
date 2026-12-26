@@ -65,6 +65,14 @@ class NotificationService {
   /// Esquece o token FCM em memória (logout); o próximo login busca um novo.
   static void esquecerToken() => _fcmToken = null;
 
+  /// Atualiza o token em cache quando o FCM o renova (`onTokenRefresh`).
+  /// Sem isso, uma chamada a [registerFCMToken] depois da renovação
+  /// reenviaria o token antigo (só busca um novo via `getToken()` quando
+  /// o campo em cache está nulo), deixando `clientes.fcm_token` desatualizado
+  /// no backend do chat — o próprio Firebase rejeita esse token depois
+  /// ("registration token is not a valid FCM registration token").
+  static void atualizarToken(String token) => _fcmToken = token;
+
   static void _log(String msg) {
     if (kDebugMode) debugPrint(msg);
   }

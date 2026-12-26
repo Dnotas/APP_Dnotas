@@ -72,6 +72,16 @@ class _HomeScreenState extends State<HomeScreen> with UpdateCheckerMixin, Widget
           try {
             await repo.registrarDispositivo(auth.todosCnpjs, token, MarketplaceDispositivo.plataforma);
           } catch (_) {}
+          // Sem isso, só o backend do marketplace recebia o token renovado —
+          // o do chat (clientes.fcm_token) ficava com o token antigo, inválido,
+          // e o push de mensagem nova parava de chegar (achado em produção).
+          NotificationService.atualizarToken(token);
+          final cnpj = auth.currentCnpj;
+          if (cnpj != null) {
+            try {
+              await NotificationService.registerFCMToken(cnpj);
+            } catch (_) {}
+          }
         });
       } catch (_) {}
     });
