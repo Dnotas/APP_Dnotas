@@ -693,7 +693,11 @@ onMounted(async () => {
   atendimentoGlobal?.pausarNotificacaoResposta?.()
 
   checkSupport()
-  await requestPermission()
+  // Não pode travar o carregamento da fila: se a permissão de notificação
+  // do navegador estiver "default" (sem resposta do usuário), a Promise de
+  // requestPermission só resolve quando/se o usuário reagir ao prompt do
+  // Chrome — enquanto isso, nada além de notificação deveria ficar parado.
+  requestPermission()
 
   await carregarConversas()
   await carregarTemplates()
