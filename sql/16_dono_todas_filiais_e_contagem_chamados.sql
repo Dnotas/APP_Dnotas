@@ -99,3 +99,16 @@ GRANT EXECUTE ON FUNCTION buscar_conversas_atendimento(VARCHAR, VARCHAR, VARCHAR
 
 REVOKE EXECUTE ON FUNCTION contar_chamados_por_funcionario(VARCHAR, BOOLEAN) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION contar_chamados_por_funcionario(VARCHAR, BOOLEAN) TO service_role;
+
+-- 4. Mesmo motivo, agora na tabela funcionarios: INSERT/UPDATE/DELETE
+-- direto nela só pelo backend (service_role). Sem isso, qualquer um com a
+-- anon key consegue chamar o PostgREST direto (ex.: PATCH .../funcionarios
+-- ?id=eq.<qualquer-id> com {"role": "super_admin"}) e se promover a dono,
+-- pulando por completo o middleware verificarAdmin e a checagem de
+-- escalada de privilégio que o backend faz em routes/admin.js. SELECT
+-- continua liberado (login e a lista de funcionários leem a tabela direto
+-- do site). Como consequência, o site para de conseguir atualizar
+-- funcionarios.ultimo_login direto no login (routes de organizacoes.ts) —
+-- é só um timestamp cosmético, não crítico, e a tentativa já falhava em
+-- silêncio (o código nunca conferia o erro dessa chamada específica).
+REVOKE INSERT, UPDATE, DELETE ON funcionarios FROM anon, authenticated;

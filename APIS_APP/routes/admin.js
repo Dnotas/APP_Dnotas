@@ -45,7 +45,11 @@ router.post('/funcionarios', verificarAdmin, async (req, res) => {
             return res.status(400).json({ success: false, error: authError?.message || 'Erro ao criar usuário de autenticação' });
         }
 
-        const { data: funcionario, error: funcionarioError } = await supabase
+        // INSERT/UPDATE em funcionarios só é permitido pra service_role (ver
+        // sql/16_dono_todas_filiais_e_contagem_chamados.sql) — com a anon
+        // key, qualquer um poderia escrever direto via PostgREST e se
+        // promover a super_admin, pulando a checagem de podeGerenciar acima.
+        const { data: funcionario, error: funcionarioError } = await supabaseAdmin
             .from('funcionarios')
             .insert({
                 nome,
@@ -107,7 +111,7 @@ router.patch('/funcionarios/:id', verificarAdmin, async (req, res) => {
         if (role !== undefined) updates.role = role;
         if (ativo !== undefined) updates.ativo = ativo;
 
-        const { data: funcionario, error: updateError } = await supabase
+        const { data: funcionario, error: updateError } = await supabaseAdmin
             .from('funcionarios')
             .update(updates)
             .eq('id', id)
