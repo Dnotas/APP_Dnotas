@@ -46,6 +46,41 @@ describe('ChatView', () => {
     expect(wrapper.text()).toContain('Suporte');
   });
 
+  it('mantém a conversa recebida via realtime quando o refresh automático que a segue falha (ex.: erro 500 do backend)', async () => {
+    // Com organizacao_id setado, filialId fica truthy e carregarTemplates()
+    // dispara um fetch() global de verdade (não passa pelo mock de chatApi) —
+    // sem isso o teste tentaria uma chamada de rede real e nunca chegaria a
+    // registrar o canal do Realtime a tempo.
+    const fetchOriginal = global.fetch;
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: [] }) }) as any;
+
+    const wrapper = mount(ChatView, {
+      global: {
+        plugins: [
+          createTestingPinia({
+            initialState: { auth: { user: { id: 'f1', organizacao_id: 'matriz-master' }, token: 'tok' } },
+          }),
+        ],
+      },
+    });
+    await flushPromises();
+
+    const chatApi: any = await import('@/services/chatApi');
+    chatApi.buscarConversasAtendimento.mockResolvedValueOnce({
+      success: false,
+      error: 'Erro interno do servidor',
+      details: 'permission denied for function buscar_conversas_atendimento',
+    });
+
+    const { __dispararConversa } = await import('@/composables/useChatRealtime') as any;
+    __dispararConversa({ id: 'c1', titulo: 'Suporte', cliente_nome: 'Cliente X', status: 'aberto', mensagens_nao_lidas: 1 });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Suporte');
+
+    global.fetch = fetchOriginal;
+  });
+
   it('conversa some da lista de disponiveis quando outro funcionario assume (via realtime)', async () => {
     const wrapper = mount(ChatView, { global: { plugins: [createTestingPinia()] } });
     const { __dispararConversa } = await import('@/composables/useChatRealtime') as any;
@@ -126,7 +161,7 @@ describe('ChatView', () => {
     expect(wrapper.text()).toContain('chegou via realtime');
   });
 
-  it('mostra as abas Aguardando, Atendendo e Finalizados com a contagem de cada uma', async () => {
+  it('mostra as abas Aguardando e Atendendo, e o botão de Finalizados, cada um com sua contagem', async () => {
     const wrapper = mount(ChatView, { global: { plugins: [createTestingPinia()] } });
     const { __dispararConversa } = await import('@/composables/useChatRealtime') as any;
     __dispararConversa({ id: 'c1', titulo: 'Suporte 1', status: 'aberto' });
@@ -137,8 +172,25 @@ describe('ChatView', () => {
 
     expect(wrapper.text()).toContain('Aguardando');
     expect(wrapper.text()).toContain('Atendendo');
-    expect(wrapper.text()).toContain('Finalizados');
     expect(wrapper.text()).toContain('2');
+
+    const botaoFinalizados = wrapper.find('button[title="Finalizados"]');
+    expect(botaoFinalizados.exists()).toBe(true);
+    expect(botaoFinalizados.text()).toContain('1');
+  });
+
+  it('clicar no botão de Finalizados mostra só as conversas finalizadas', async () => {
+    const wrapper = mount(ChatView, { global: { plugins: [createTestingPinia()] } });
+    const { __dispararConversa } = await import('@/composables/useChatRealtime') as any;
+    __dispararConversa({ id: 'c1', titulo: 'Conversa Aberta', status: 'aberto' });
+    __dispararConversa({ id: 'c2', titulo: 'Conversa Finalizada', status: 'finalizado' });
+    await wrapper.vm.$nextTick();
+
+    await wrapper.find('button[title="Finalizados"]').trigger('click');
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('Conversa Finalizada');
+    expect(wrapper.text()).not.toContain('Conversa Aberta');
   });
 
   it('clicar na aba Atendendo mostra só as conversas em_atendimento', async () => {
@@ -214,5 +266,36 @@ describe('ChatView', () => {
 
     expect(wrapper.text()).toContain('Conversa Aguardando Cliente');
     expect(wrapper.text()).not.toContain('Conversa Aberta');
+  });
+
+  it('mostra Online de cara quando o funcionário logado já está ativo no banco', async () => {
+    const wrapper = mount(ChatView, {
+      global: {
+        plugins: [
+          createTestingPinia({
+            initialState: { auth: { user: { id: 'f1', atendimento_ativo: true }, token: 'tok' } },
+          }),
+        ],
+      },
+    });
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('Online');
+    expect(wrapper.text()).not.toContain('Offline');
+  });
+
+  it('mostra Offline quando o funcionário logado está inativo no banco', async () => {
+    const wrapper = mount(ChatView, {
+      global: {
+        plugins: [
+          createTestingPinia({
+            initialState: { auth: { user: { id: 'f1', atendimento_ativo: false }, token: 'tok' } },
+          }),
+        ],
+      },
+    });
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('Offline');
   });
 });

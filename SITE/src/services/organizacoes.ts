@@ -30,6 +30,7 @@ export interface Funcionario {
   organizacao_nome?: string
   role: 'super_admin' | 'admin' | 'manager' | 'operator'
   ativo: boolean
+  atendimento_ativo?: boolean
   ultimo_login?: string
   created_at: string
 }
@@ -78,7 +79,7 @@ class OrganizacoesService {
       const { data: funcionarioData, error: funcionarioError } = await supabase
         .from('funcionarios')
         .select(`
-          id, nome, email, cargo, role, ativo, ultimo_login,
+          id, nome, email, cargo, role, ativo, atendimento_ativo, ultimo_login,
           organizacao_id
         `)
         .eq('auth_user_id', authData.user.id)

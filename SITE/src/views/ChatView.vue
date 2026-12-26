@@ -9,6 +9,23 @@
             <h2 class="text-lg font-medium text-gray-900">Atendimentos</h2>
             <div class="flex items-center space-x-2">
               <button
+                type="button"
+                title="Finalizados"
+                @click="abaAtiva = abaAtiva === 'finalizado' ? 'aberto' : 'finalizado'"
+                :class="[
+                  'relative flex items-center justify-center w-8 h-8 rounded-full bg-dn-surfaceRaised transition-colors',
+                  abaAtiva === 'finalizado'
+                    ? 'text-dn-textPrimary ring-2 ring-dn-action'
+                    : 'text-dn-textSecondary hover:text-dn-textPrimary'
+                ]"
+              >
+                <CheckIcon class="h-4 w-4" />
+                <span
+                  v-if="contagemPorStatus.finalizado > 0"
+                  class="absolute -top-1 -right-1 flex items-center justify-center h-4 min-w-[1rem] px-1 rounded-pill bg-dn-action text-dn-onAction text-[10px] font-medium leading-none"
+                >{{ contagemPorStatus.finalizado }}</span>
+              </button>
+              <button
                 @click="toggleAtendimentoStatus"
                 :class="[
                   'flex items-center px-3 py-1 rounded-full text-xs font-medium transition-colors',
@@ -42,19 +59,17 @@
               </div>
             </div>
 
-            <div class="flex items-center justify-between gap-2">
-              <DnTabs :tabs="tabsStatus" v-model="abaAtiva" />
+            <DnTabs :tabs="tabsStatus" v-model="abaAtiva" />
 
-              <select
-                v-model="filtroPrioridade"
-                class="py-2 px-3 border border-dn-border bg-white text-gray-900 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 text-sm"
-              >
-                <option value="">Todas as filas</option>
-                <option value="normal">Normal</option>
-                <option value="alta">Alta</option>
-                <option value="urgente">Urgente</option>
-              </select>
-            </div>
+            <select
+              v-model="filtroPrioridade"
+              class="w-full py-2 px-3 border border-dn-border bg-white text-gray-900 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500 text-sm"
+            >
+              <option value="">Todas as filas</option>
+              <option value="normal">Normal</option>
+              <option value="alta">Alta</option>
+              <option value="urgente">Urgente</option>
+            </select>
           </div>
         </div>
 
@@ -319,7 +334,7 @@ const conversaSelecionada = ref<Conversa | null>(null)
 const mensagens = ref<Mensagem[]>([])
 const mensagemRespondida = ref<Mensagem | null>(null)
 const templates = ref<Template[]>([])
-const funcionarioAtivo = ref(false)
+const funcionarioAtivo = ref(authStore.user?.atendimento_ativo ?? false)
 
 // Estado de loading
 const loading = ref(false)
@@ -364,10 +379,13 @@ const contagemPorStatus = computed(() => {
   return contagem
 })
 
+// "Finalizados" não é uma aba do DnTabs: com 3 abas + o seletor de fila
+// competindo pela largura fixa de 320px da sidebar, o texto da 3ª aba
+// estourava pra fora da caixa (bug relatado). Virou um botão-ícone (CheckIcon)
+// no cabeçalho, que ainda seta abaAtiva = 'finalizado' do mesmo jeito.
 const tabsStatus = computed(() => [
   { value: 'aberto', label: 'Aguardando', count: contagemPorStatus.value.aberto },
   { value: 'em_atendimento', label: 'Atendendo', count: contagemPorStatus.value.em_atendimento },
-  { value: 'finalizado', label: 'Finalizados', count: contagemPorStatus.value.finalizado },
 ])
 
 const conversasFiltradas = computed(() => {
@@ -447,7 +465,16 @@ const carregarConversas = async () => {
   try {
     const params = ehDono.value ? { todas_filiais: 'true' } : undefined
     const data = await chatApi.buscarConversasAtendimento(filialId.value, params, authStore.token || undefined)
-    conversas.value = data.data || []
+    // Se o backend respondeu com erro (ex.: 500), data.success vem false e
+    // data.data vem undefined — sobrescrever conversas.value com [] aqui
+    // apagaria da tela qualquer conversa que o Realtime já tinha entregue
+    // segundos antes (sintoma relatado: badge de "Aguardando" pisca 1 e
+    // volta pra 0). Em caso de erro, mantém a lista atual em vez de zerar.
+    if (data?.success === false) {
+      console.error('Erro ao carregar conversas:', data.error || data.details)
+    } else {
+      conversas.value = data.data || []
+    }
   } catch (error) {
     console.error('Erro ao carregar conversas:', error)
   } finally {
