@@ -134,6 +134,43 @@ router.patch('/funcionarios/:id', verificarAdmin, async (req, res) => {
     }
 });
 
+// POST /api/admin/funcionarios/marcar-login — toca ultimo_login do próprio
+// funcionário logo após o login no site. Não usa verificarAdmin porque
+// qualquer role (operator incluso) precisa poder tocar o próprio login;
+// só confere que o Bearer token é uma sessão Supabase Auth válida e ligada
+// a um funcionário ativo. UPDATE em funcionarios só é permitido pra
+// service_role (sql/16_dono_todas_filiais_e_contagem_chamados.sql) — direto
+// com a anon key (como o SITE fazia antes) sempre voltava 403 (achado
+// testando login ao vivo com uma conta nova).
+router.post('/funcionarios/marcar-login', async (req, res) => {
+    try {
+        const authHeader = req.headers.authorization || '';
+        const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+
+        if (!token) {
+            return res.status(401).json({ success: false, error: 'Token de autenticação ausente' });
+        }
+
+        const { data: userData, error: userError } = await supabase.auth.getUser(token);
+        if (userError || !userData?.user) {
+            return res.status(401).json({ success: false, error: 'Token inválido ou expirado' });
+        }
+
+        const { error: updateError } = await supabaseAdmin
+            .from('funcionarios')
+            .update({ ultimo_login: new Date().toISOString() })
+            .eq('auth_user_id', userData.user.id)
+            .eq('ativo', true);
+
+        if (updateError) throw updateError;
+
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Erro ao marcar último login:', error);
+        res.status(500).json({ success: false, error: 'Erro interno do servidor' });
+    }
+});
+
 // GET /api/admin/funcionarios/contagem-chamados?organizacao_id=...&todas_filiais=true
 // todas_filiais só tem efeito de verdade pra quem é super_admin — pra
 // qualquer outro admin, a contagem fica restrita à própria organização mesmo

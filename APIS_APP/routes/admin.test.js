@@ -223,3 +223,41 @@ describe('GET /api/admin/funcionarios/contagem-chamados', () => {
     expect(res.body.contagem).toEqual({ f1: { em_andamento: 2, finalizados: 5 } });
   });
 });
+
+describe('POST /api/admin/funcionarios/marcar-login', () => {
+  it('rejeita sem token', async () => {
+    const app = appComAdminRouter({ auth: { getUser: authGetUserOk() }, from: jest.fn() });
+
+    const res = await request(app).post('/api/admin/funcionarios/marcar-login');
+
+    expect(res.status).toBe(401);
+  });
+
+  it('atualiza ultimo_login de quem está logado, qualquer role (nao usa verificarAdmin)', async () => {
+    const update = jest.fn().mockReturnValue({ eq: () => ({ eq: async () => ({ error: null }) }) });
+    const from = jest.fn().mockReturnValue({ update });
+    const supabaseMock = { auth: { getUser: authGetUserOk('auth-operator') }, from };
+    const app = appComAdminRouter(supabaseMock);
+
+    const res = await request(app)
+      .post('/api/admin/funcionarios/marcar-login')
+      .set('Authorization', 'Bearer tok');
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(update).toHaveBeenCalledWith({ ultimo_login: expect.any(String) });
+  });
+
+  it('500 quando o update falha', async () => {
+    const update = jest.fn().mockReturnValue({ eq: () => ({ eq: async () => ({ error: { message: 'falhou' } } ) }) });
+    const from = jest.fn().mockReturnValue({ update });
+    const supabaseMock = { auth: { getUser: authGetUserOk() }, from };
+    const app = appComAdminRouter(supabaseMock);
+
+    const res = await request(app)
+      .post('/api/admin/funcionarios/marcar-login')
+      .set('Authorization', 'Bearer tok');
+
+    expect(res.status).toBe(500);
+  });
+});
