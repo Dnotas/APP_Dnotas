@@ -38,21 +38,21 @@
         />
       </div>
 
-      <!-- Filiais -->
+      <!-- Franquias -->
       <div class="border-t border-dn-border pt-5">
         <div class="mb-4 flex items-center justify-between">
-          <h4 class="text-sm font-semibold text-dn-textPrimary">Filiais</h4>
+          <h4 class="text-sm font-semibold text-dn-textPrimary">Franquias</h4>
           <DnButton variant="secondary" type="button" @click="adicionarFilial">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
             </svg>
-            Adicionar Filial
+            Adicionar Franquia
           </DnButton>
         </div>
 
         <div v-if="form.filiais.length === 0" class="rounded-card border border-dashed border-dn-border py-6 text-center">
-          <p class="text-sm text-dn-textPrimary">Nenhuma filial cadastrada</p>
-          <p class="mt-1 text-xs text-dn-textSecondary">Clique em "Adicionar Filial" para incluir filiais</p>
+          <p class="text-sm text-dn-textPrimary">Nenhuma franquia cadastrada</p>
+          <p class="mt-1 text-xs text-dn-textSecondary">Clique em "Adicionar Franquia" para incluir franquias</p>
         </div>
 
         <div v-else class="space-y-3">
@@ -64,7 +64,7 @@
             <div class="grid grid-cols-1 items-end gap-4 sm:grid-cols-3">
               <DnInput
                 v-model="filial.cnpj"
-                label="CNPJ da Filial *"
+                label="CNPJ da Franquia *"
                 type="text"
                 placeholder="00.000.000/0000-00"
                 maxlength="18"
@@ -73,9 +73,9 @@
               />
               <DnInput
                 v-model="filial.nome"
-                label="Nome da Filial *"
+                label="Nome da Franquia *"
                 type="text"
-                placeholder="Ex: Filial Shopping"
+                placeholder="Ex: Franquia Shopping"
                 required
               />
               <DnButton variant="secondary" type="button" class="w-full text-danger-600" @click="removerFilial(index)">

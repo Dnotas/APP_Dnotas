@@ -2,7 +2,7 @@
   <DnModal :modelValue="isOpen" @update:modelValue="(v: boolean) => { if (!v) fechar() }">
     <div class="pr-2">
       <h3 class="text-lg font-semibold text-dn-textPrimary">
-        Filiais de {{ cliente.nome_empresa }}
+        Franquias de {{ cliente.nome_empresa }}
       </h3>
       <p class="mt-1 text-sm text-dn-textSecondary">
         CNPJ Matriz: {{ formatarCnpj(cliente.cnpj) }}
@@ -12,17 +12,17 @@
     <!-- Loading -->
     <div v-if="loading" class="py-10 text-center">
       <div class="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-dn-border border-t-dn-action"></div>
-      <p class="mt-3 text-sm text-dn-textSecondary">Carregando filiais...</p>
+      <p class="mt-3 text-sm text-dn-textSecondary">Carregando franquias...</p>
     </div>
 
     <div v-else class="mt-5 space-y-6">
-      <!-- Nova filial -->
+      <!-- Nova franquia -->
       <form class="rounded-card border border-dn-border bg-dn-surfaceRaised p-4" @submit.prevent="adicionarFilial">
-        <h4 class="mb-4 text-sm font-semibold text-dn-textPrimary">Adicionar nova filial</h4>
+        <h4 class="mb-4 text-sm font-semibold text-dn-textPrimary">Adicionar nova franquia</h4>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <DnInput
             v-model="novaFilial.cnpj"
-            label="CNPJ da Filial *"
+            label="CNPJ da Franquia *"
             type="text"
             placeholder="00.000.000/0000-00"
             maxlength="18"
@@ -32,33 +32,33 @@
           />
           <DnInput
             v-model="novaFilial.nome"
-            label="Nome da Filial *"
+            label="Nome da Franquia *"
             type="text"
-            placeholder="Ex: Filial Shopping Center"
+            placeholder="Ex: Franquia Shopping Center"
             required
           />
           <DnInput v-model="novaFilial.telefone" label="Telefone" type="text" placeholder="(11) 99999-9999" />
-          <DnInput v-model="novaFilial.email" label="Email" type="email" placeholder="filial@empresa.com" />
+          <DnInput v-model="novaFilial.email" label="Email" type="email" placeholder="franquia@empresa.com" />
           <div class="sm:col-span-2">
             <DnInput v-model="novaFilial.endereco" label="Endereço" type="text" placeholder="Rua, número, bairro, cidade" />
           </div>
           <div class="sm:col-span-2">
             <DnButton variant="primary" type="submit" :disabled="salvandoFilial">
-              {{ salvandoFilial ? 'Adicionando...' : 'Adicionar Filial' }}
+              {{ salvandoFilial ? 'Adicionando...' : 'Adicionar Franquia' }}
             </DnButton>
           </div>
         </div>
       </form>
 
-      <!-- Lista de filiais -->
+      <!-- Lista de franquias -->
       <div>
         <h4 class="mb-3 text-sm font-semibold text-dn-textPrimary">
-          Filiais cadastradas ({{ filiais.length }})
+          Franquias cadastradas ({{ filiais.length }})
         </h4>
 
         <div v-if="filiais.length === 0" class="rounded-card border border-dashed border-dn-border py-8 text-center">
-          <p class="text-sm text-dn-textPrimary">Nenhuma filial cadastrada</p>
-          <p class="mt-1 text-xs text-dn-textSecondary">Use o formulário acima para adicionar a primeira filial</p>
+          <p class="text-sm text-dn-textPrimary">Nenhuma franquia cadastrada</p>
+          <p class="mt-1 text-xs text-dn-textSecondary">Use o formulário acima para adicionar a primeira franquia</p>
         </div>
 
         <ul v-else class="divide-y divide-dn-border rounded-card border border-dn-border">
@@ -69,7 +69,7 @@
           >
             <div class="flex min-w-0 items-center gap-3">
               <DnBadge :tone="filial.tipo === 'matriz' ? 'neutral' : 'success'">
-                {{ filial.tipo === 'matriz' ? 'Matriz' : 'Filial' }}
+                {{ filial.tipo === 'matriz' ? 'Matriz' : 'Franquia' }}
               </DnBadge>
               <div class="min-w-0">
                 <div class="truncate text-sm font-semibold text-dn-textPrimary">{{ filial.nome }}</div>

@@ -8,7 +8,7 @@
             Gestão do Time
           </h1>
           <p class="mt-1 text-sm text-dn-textSecondary">
-            Gerencie o time de todas as filiais
+            Gerencie o time de todas as franquias
           </p>
         </div>
         <DnButton variant="primary" @click="showCreateModal = true">
@@ -29,7 +29,7 @@
             placeholder="Nome ou email..."
           />
           <label class="block">
-            <span class="mb-1.5 block text-sm font-medium text-dn-textPrimary">Filial</span>
+            <span class="mb-1.5 block text-sm font-medium text-dn-textPrimary">Franquia</span>
             <select
               id="filial"
               v-model="filialFilter"
@@ -158,14 +158,14 @@
         <DnInput id="email" v-model="formData.email" label="Email *" type="email" required placeholder="email@exemplo.com" />
         <DnInput id="cargo" v-model="formData.cargo" label="Cargo *" type="text" required placeholder="Atendente, Analista, Gerente..." />
         <label class="block">
-          <span class="mb-1.5 block text-sm font-medium text-dn-textPrimary">Filial *</span>
+          <span class="mb-1.5 block text-sm font-medium text-dn-textPrimary">Franquia *</span>
           <select
             id="organizacao_id"
             v-model="formData.organizacao_id"
             required
             class="w-full rounded-button border border-dn-border bg-dn-surface px-3 py-2 text-sm text-dn-textPrimary transition-colors focus:border-dn-action focus:outline-none focus:ring-2 focus:ring-dn-action/15"
           >
-            <option value="">Selecione a filial</option>
+            <option value="">Selecione a franquia</option>
             <option v-for="filial in filiais" :key="filial.id" :value="filial.id">
               {{ filial.nome }}
             </option>
@@ -182,7 +182,7 @@
             <option value="operator">Operador</option>
             <option value="manager">Gerente</option>
             <option value="admin">Administrador</option>
-            <option value="super_admin">Dono (vê todas as filiais)</option>
+            <option value="super_admin">Dono (vê todas as franquias)</option>
           </select>
         </label>
         <DnInput
@@ -287,7 +287,7 @@ const getRoleLabel = (role: string) => {
 
 const getFilialNome = (organizacaoId: string) => {
   const filial = filiais.value.find(f => f.id === organizacaoId)
-  return filial ? filial.nome : 'Filial não encontrada'
+  return filial ? filial.nome : 'Franquia não encontrada'
 }
 
 const formatTime = (dateString: string) => {

@@ -65,6 +65,6 @@ describe('FiliaisView', () => {
   it('mostra o estado vazio quando nada bate com a busca', async () => {
     const wrapper = await montar();
     await wrapper.find('#search').setValue('inexistente');
-    expect(wrapper.text()).toContain('Nenhuma filial encontrada');
+    expect(wrapper.text()).toContain('Nenhuma franquia encontrada');
   });
 });

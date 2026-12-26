@@ -13,11 +13,11 @@
         <AtendimentosAguardandoCard />
       </section>
 
-      <!-- Gestão de Filiais: somente para a matriz -->
+      <!-- Gestão de Franquias: somente para a matriz -->
       <section v-if="isMatriz">
         <DnCard>
           <div class="flex items-center justify-between">
-            <h2 class="text-base font-semibold text-dn-textPrimary">Gestão de Filiais</h2>
+            <h2 class="text-base font-semibold text-dn-textPrimary">Gestão de Franquias</h2>
             <router-link
               to="/admin/filiais"
               class="text-sm font-medium text-dn-textPrimary underline-offset-4 hover:underline"
@@ -26,9 +26,9 @@
             </router-link>
           </div>
 
-          <p v-if="carregandoFiliais" class="mt-4 text-sm text-dn-textSecondary">Carregando filiais...</p>
+          <p v-if="carregandoFiliais" class="mt-4 text-sm text-dn-textSecondary">Carregando franquias...</p>
           <p v-else-if="filiais.length === 0" class="mt-4 text-sm text-dn-textSecondary">
-            Nenhuma filial cadastrada.
+            Nenhuma franquia cadastrada.
           </p>
           <ul v-else class="mt-4 divide-y divide-dn-border">
             <li

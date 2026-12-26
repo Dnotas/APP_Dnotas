@@ -119,11 +119,17 @@ class OrganizacoesService {
         }
       }
 
-      // Atualizar último login
-      await supabase
-        .from('funcionarios')
-        .update({ ultimo_login: new Date().toISOString() })
-        .eq('id', funcionarioData.id)
+      // Atualizar último login — via backend (service_role): UPDATE direto
+      // em funcionarios com a anon key sempre volta 403 desde que a escrita
+      // nessa tabela foi travada pra só o backend (achado testando login ao
+      // vivo com uma conta nova). Dispara sem bloquear o login em si: se
+      // falhar, perde-se só o timestamp de último login, não o acesso.
+      if (authData.session?.access_token) {
+        fetch(`${import.meta.env.VITE_API_URL}/api/admin/funcionarios/marcar-login`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${authData.session.access_token}` }
+        }).catch((err) => console.error('Erro ao marcar último login:', err))
+      }
 
       return {
         success: true,

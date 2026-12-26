@@ -5,17 +5,17 @@
       <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div class="min-w-0">
           <h1 class="text-2xl font-semibold tracking-tight text-dn-textPrimary sm:text-3xl">
-            Gestão de Filiais
+            Gestão de Franquias
           </h1>
           <p class="mt-1 text-sm text-dn-textSecondary">
-            Gerencie todas as filiais da rede DNOTAS
+            Gerencie todas as franquias da rede DNOTAS
           </p>
         </div>
         <DnButton variant="primary" @click="showCreateModal = true">
           <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
           </svg>
-          Nova Filial
+          Nova Franquia
         </DnButton>
       </div>
 
@@ -26,7 +26,7 @@
             id="search"
             v-model="searchTerm"
             label="Buscar"
-            placeholder="Nome da filial..."
+            placeholder="Nome da franquia..."
           />
           <label class="block">
             <span class="mb-1.5 block text-sm font-medium text-dn-textPrimary">Status</span>
@@ -49,7 +49,7 @@
         </div>
       </DnCard>
 
-      <!-- Lista de filiais -->
+      <!-- Lista de franquias -->
       <DnCard v-if="filteredFiliais.length > 0" :padded="false">
         <ul class="divide-y divide-dn-border">
           <li
@@ -81,7 +81,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <DnButton variant="secondary" aria-label="Editar filial" @click="editFilial(filial)">
+              <DnButton variant="secondary" aria-label="Editar franquia" @click="editFilial(filial)">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                 </svg>
@@ -89,7 +89,7 @@
               </DnButton>
               <DnButton
                 variant="secondary"
-                :aria-label="filial.ativo ? 'Desativar filial' : 'Ativar filial'"
+                :aria-label="filial.ativo ? 'Desativar franquia' : 'Ativar franquia'"
                 @click="toggleFilialStatus(filial)"
               >
                 <svg v-if="filial.ativo" class="h-4 w-4 text-danger-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -113,13 +113,13 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
             </svg>
           </div>
-          <h2 class="mt-4 text-base font-semibold text-dn-textPrimary">Nenhuma filial encontrada</h2>
+          <h2 class="mt-4 text-base font-semibold text-dn-textPrimary">Nenhuma franquia encontrada</h2>
           <p class="mt-1 text-sm text-dn-textSecondary">
-            Ajuste a busca ou os filtros, ou comece criando uma nova filial.
+            Ajuste a busca ou os filtros, ou comece criando uma nova franquia.
           </p>
           <div class="mt-6">
             <DnButton variant="primary" @click="showCreateModal = true">
-              Nova Filial
+              Nova Franquia
             </DnButton>
           </div>
         </div>
@@ -129,10 +129,10 @@
     <!-- Modal de criação/edição -->
     <DnModal :modelValue="showCreateModal || showEditModal" @update:modelValue="(v: boolean) => { if (!v) closeModal() }">
       <h3 class="text-lg font-semibold text-dn-textPrimary">
-        {{ showCreateModal ? 'Nova Filial' : 'Editar Filial' }}
+        {{ showCreateModal ? 'Nova Franquia' : 'Editar Franquia' }}
       </h3>
       <form id="filial-form" class="mt-5 space-y-4" @submit.prevent="saveFilial">
-        <DnInput id="nome" v-model="formData.nome" label="Nome *" type="text" required placeholder="Nome da filial" />
+        <DnInput id="nome" v-model="formData.nome" label="Nome *" type="text" required placeholder="Nome da franquia" />
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <DnInput id="codigo" v-model="formData.codigo" label="Código" type="text" placeholder="FIL001" />
           <DnInput id="cnpj" v-model="formData.cnpj" label="CNPJ" type="text" placeholder="00.000.000/0000-00" />
@@ -149,7 +149,7 @@
         </label>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <DnInput id="telefone" v-model="formData.telefone" label="Telefone" type="text" placeholder="(11) 99999-9999" />
-          <DnInput id="email" v-model="formData.email" label="Email" type="email" placeholder="contato@filial.com" />
+          <DnInput id="email" v-model="formData.email" label="Email" type="email" placeholder="contato@franquia.com" />
         </div>
         <DnInput id="responsavel" v-model="formData.responsavel" label="Responsável" type="text" placeholder="Nome do responsável" />
       </form>

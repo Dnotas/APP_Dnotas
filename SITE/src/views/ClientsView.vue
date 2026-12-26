@@ -8,7 +8,7 @@
             Clientes
           </h1>
           <p class="mt-1 text-sm text-dn-textSecondary">
-            Clientes da filial {{ authStore.user?.filial_id }}
+            Clientes da franquia {{ authStore.user?.filial_id }}
           </p>
         </div>
         <DnButton variant="primary" @click="abrirNovoClienteModal">
@@ -62,8 +62,8 @@
                 </td>
                 <td class="whitespace-nowrap px-5 py-4">
                   <div class="flex items-center justify-end gap-2">
-                    <DnButton variant="secondary" title="Gerenciar Filiais" @click="abrirFiliaisModal(client)">
-                      Filiais
+                    <DnButton variant="secondary" title="Gerenciar Franquias" @click="abrirFiliaisModal(client)">
+                      Franquias
                     </DnButton>
                     <DnButton variant="secondary" @click="abrirEditarClienteModal(client)">
                       Editar
@@ -86,7 +86,7 @@
           </div>
           <h2 class="mt-4 text-base font-semibold text-dn-textPrimary">Nenhum cliente cadastrado</h2>
           <p class="mt-1 text-sm text-dn-textSecondary">
-            Comece cadastrando o primeiro cliente desta filial.
+            Comece cadastrando o primeiro cliente desta franquia.
           </p>
           <div class="mt-6">
             <DnButton variant="primary" @click="abrirNovoClienteModal">Novo Cliente</DnButton>

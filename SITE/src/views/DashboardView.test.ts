@@ -62,19 +62,19 @@ describe('DashboardView', () => {
   it('mostra a seção "Gestão de Filiais" quando o usuário é admin da matriz', async () => {
     const wrapper = montar(MATRIZ_ADMIN);
     await flushPromises();
-    expect(wrapper.text()).toContain('Gestão de Filiais');
+    expect(wrapper.text()).toContain('Gestão de Franquias');
   });
 
   it('não mostra a seção "Gestão de Filiais" para funcionário de filial comum', async () => {
     const wrapper = montar({ nome: 'Operador Filial', organizacao_id: 'filial-x', role: 'operator' });
     await flushPromises();
-    expect(wrapper.text()).not.toContain('Gestão de Filiais');
+    expect(wrapper.text()).not.toContain('Gestão de Franquias');
   });
 
   it('não mostra a seção "Gestão de Filiais" para operador da matriz (role não admin)', async () => {
     const wrapper = montar({ nome: 'Operador Matriz', organizacao_id: 'matriz-master', role: 'operator' });
     await flushPromises();
-    expect(wrapper.text()).not.toContain('Gestão de Filiais');
+    expect(wrapper.text()).not.toContain('Gestão de Franquias');
   });
 
   it('não reimplementa cadastro de cliente ou funcionário (sem formulário de criação na própria tela)', async () => {
