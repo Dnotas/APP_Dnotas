@@ -45,6 +45,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Suporte conversa'), findsNothing);
 
+    // a conversa já existe no backend (REST) no momento em que o INSERT do
+    // Realtime chega — o merge otimista é reconciliado com um refetch logo
+    // em seguida (ver teste de atualização da última mensagem abaixo), então
+    // o fake da API também precisa refletir a conversa nova.
+    api.conversas = [
+      {
+        'id': 'c1',
+        'titulo': 'Suporte conversa',
+        'status': 'aberto',
+        'mensagens_nao_lidas': 1,
+        'ultima_mensagem': 'oi',
+        'created_at': DateTime.now().toIso8601String(),
+      },
+    ];
     realtime.emitirConversa('123', {
       'id': 'c1',
       'titulo': 'Suporte conversa',
@@ -87,6 +101,51 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('nova mensagem via Realtime busca a ultima_mensagem atualizada (o row cru da tabela nao tem esse campo)', (tester) async {
+    final api = FakeChatApi()
+      ..conversas = [
+        {
+          'id': 'c1',
+          'titulo': 'Suporte conversa',
+          'status': 'aberto',
+          'mensagens_nao_lidas': 0,
+          'ultima_mensagem': 'oi',
+          'created_at': DateTime.now().toIso8601String(),
+        },
+      ];
+    final realtime = FakeChatRealtimeClient();
+    await tester.pumpWidget(MaterialApp(home: ChatListScreen(api: api, realtime: realtime, cnpj: '123')));
+    await tester.pumpAndSettle();
+    expect(find.text('oi'), findsOneWidget);
+
+    // simula o backend já com a mensagem nova (é isso que buscarConversas
+    // devolveria se a tela recarregasse a lista de novo)
+    api.conversas = [
+      {
+        'id': 'c1',
+        'titulo': 'Suporte conversa',
+        'status': 'aberto',
+        'mensagens_nao_lidas': 1,
+        'ultima_mensagem': 'resposta nova do site',
+        'created_at': DateTime.now().toIso8601String(),
+      },
+    ];
+
+    // Realtime só entrega o row cru de `chat_conversations`, que não tem
+    // coluna de texto da última mensagem — só o timestamp mudou.
+    realtime.emitirConversa('123', {
+      'id': 'c1',
+      'titulo': 'Suporte conversa',
+      'status': 'aberto',
+      'mensagens_nao_lidas_cliente': 1,
+      'ultima_mensagem_em': DateTime.now().toIso8601String(),
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.text('resposta nova do site'), findsOneWidget);
+    expect(find.text('oi'), findsNothing);
   });
 
   testWidgets('evento sem id (DELETE do realtime_client) e ignorado sem quebrar a lista', (tester) async {

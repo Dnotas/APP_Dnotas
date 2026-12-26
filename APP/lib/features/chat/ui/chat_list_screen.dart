@@ -92,6 +92,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
         return DateTime.parse(dataB.toString()).compareTo(DateTime.parse(dataA.toString()));
       });
     });
+
+    // O row cru de `chat_conversations` não tem coluna de texto da última
+    // mensagem — só o timestamp muda. Sem isso, a prévia da lista nunca
+    // atualizava depois da primeira carga, sempre mostrando a 1ª mensagem.
+    _carregarConversas();
   }
 
   @override
