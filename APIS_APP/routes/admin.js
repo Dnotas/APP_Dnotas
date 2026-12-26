@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const { supabase } = require('../config/supabase');
 const { supabaseAdmin } = require('../config/supabaseAdmin');
 const { verificarAdmin } = require('../middleware/verificarAdmin');
@@ -52,6 +53,10 @@ router.post('/funcionarios', verificarAdmin, async (req, res) => {
         const { data: funcionario, error: funcionarioError } = await supabaseAdmin
             .from('funcionarios')
             .insert({
+                // funcionarios.id não tem DEFAULT no banco — sem isso, o insert
+                // falha sempre com "null value in column id" (achado criando o
+                // primeiro funcionário real por essa rota).
+                id: crypto.randomUUID(),
                 nome,
                 email,
                 cargo: cargo || null,

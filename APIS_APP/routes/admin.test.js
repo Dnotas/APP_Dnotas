@@ -73,21 +73,20 @@ describe('POST /api/admin/funcionarios', () => {
 
   it('super_admin cria funcionário de verdade: usuário no Supabase Auth + linha em funcionarios', async () => {
     const createUser = jest.fn().mockResolvedValue({ data: { user: { id: 'auth-novo' } }, error: null });
+    const insert = jest.fn().mockReturnValue({
+      select: () => ({
+        single: async () => ({
+          data: { id: 'f-novo', nome: 'Bruno', email: 'bruno@dn.com', cargo: 'Atendente', role: 'admin', ativo: true, organizacao_id: 'org-2' },
+          error: null,
+        }),
+      }),
+    });
     const from = jest
       .fn()
       .mockReturnValueOnce({
         select: () => chainEq({ data: { id: 'f-super', role: 'super_admin', ativo: true, organizacao_id: 'matriz-master' }, error: null }),
       })
-      .mockReturnValueOnce({
-        insert: () => ({
-          select: () => ({
-            single: async () => ({
-              data: { id: 'f-novo', nome: 'Bruno', email: 'bruno@dn.com', cargo: 'Atendente', role: 'admin', ativo: true, organizacao_id: 'org-2' },
-              error: null,
-            }),
-          }),
-        }),
-      });
+      .mockReturnValueOnce({ insert });
     const supabaseMock = { auth: { getUser: authGetUserOk(), admin: { createUser } }, from };
     const app = appComAdminRouter(supabaseMock);
 
@@ -100,6 +99,11 @@ describe('POST /api/admin/funcionarios', () => {
     expect(res.body.success).toBe(true);
     expect(createUser).toHaveBeenCalledWith(expect.objectContaining({ email: 'bruno@dn.com', password: '123456' }));
     expect(from).toHaveBeenNthCalledWith(2, 'funcionarios');
+    // funcionarios.id não tem DEFAULT no banco — sem mandar um id aqui o
+    // insert falha sempre com "null value in column id" (bug real, achado
+    // ao criar o primeiro funcionário de verdade por essa rota).
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ id: expect.any(String) }));
+    expect(insert.mock.calls[0][0].id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('remove o usuário do Supabase Auth recém-criado se o insert em funcionarios falhar (evita conta órfã)', async () => {
