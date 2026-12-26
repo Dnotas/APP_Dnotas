@@ -306,7 +306,7 @@ class OrganizacoesService {
         return { success: false, error: data.error || 'Erro ao buscar contagem de chamados' }
       }
 
-      return { success: true, contagem: data.data }
+      return { success: true, contagem: data.contagem }
     } catch (error) {
       console.error('Erro ao buscar contagem de chamados:', error)
       return { success: false, error: 'Erro ao buscar contagem de chamados' }
