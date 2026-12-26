@@ -75,7 +75,11 @@ class OrganizacoesService {
         password: senha
       })
 
-      console.log('OrganizacoesService: Resposta Supabase Auth:', { authData, authError })
+      console.log('OrganizacoesService: Resposta Supabase Auth:', {
+        temSessao: !!authData.session,
+        userId: authData.user?.id,
+        authError
+      })
 
       if (authError || !authData.user) {
         return { success: false, error: 'Credenciais inválidas' }

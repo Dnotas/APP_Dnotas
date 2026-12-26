@@ -49,7 +49,7 @@ export const useAuthStore = defineStore('auth', () => {
 
       console.log('AuthStore: Tentando login com Supabase:', email)
       const response = await organizacoesService.login(email, password)
-      console.log('AuthStore: Resposta do login:', response)
+      console.log('AuthStore: Resposta do login:', { success: response.success, error: response.error })
 
       if (response.success && response.funcionario) {
         user.value = response.funcionario
