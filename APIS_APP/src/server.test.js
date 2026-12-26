@@ -8,7 +8,7 @@ jest.mock('../routes/webhook', () => require('express').Router());
 jest.mock('../routes/client-filiais', () => require('express').Router());
 jest.mock('../routes/auth-app', () => require('express').Router());
 jest.mock('../routes/chat', () => require('express').Router());
-jest.mock('../routes/funcionarios', () => require('express').Router());
+jest.mock('../routes/admin', () => require('express').Router());
 
 const request = require('supertest');
 

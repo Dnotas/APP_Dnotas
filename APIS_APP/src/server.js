@@ -9,7 +9,7 @@ const webhookRoutes = require('../routes/webhook');
 const clientFiliaisRoutes = require('../routes/client-filiais');
 const authAppRoutes = require('../routes/auth-app');
 const chatRoutes = require('../routes/chat');
-const funcionariosRoutes = require('../routes/funcionarios');
+const adminRoutes = require('../routes/admin');
 require('dotenv').config();
 
 const app = express();
@@ -70,8 +70,8 @@ app.use('/api/auth-app', authAppRoutes);
 // Rotas do sistema de chat
 app.use('/api/chat', chatRoutes);
 
-// Rotas de funcionários
-app.use('/api/funcionarios', funcionariosRoutes);
+// Rotas administrativas (criação/edição de funcionários, contagem de chamados)
+app.use('/api/admin', adminRoutes);
 
 // Middleware de log simples
 app.use((req, res, next) => {

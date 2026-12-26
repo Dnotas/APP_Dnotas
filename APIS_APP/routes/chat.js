@@ -7,6 +7,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { chatUploadFileFilter } = require('../services/chatFileFilter');
 const { enviarPushNovaMensagem } = require('../services/chatPush');
+const { obterSuperAdminDoToken } = require('../middleware/verificarAdmin');
 const router = express.Router();
 
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -296,8 +297,19 @@ router.get('/conversations/attendance/:filial_id', async (req, res) => {
     const { filial_id } = req.params;
     const { funcionario_id, status, limite = 50, offset = 0 } = req.query;
 
+    // "Ver todas as filiais" só vale pra quem o token prova ser super_admin —
+    // sem token válido, o pedido cai de volta pro comportamento normal
+    // (restrito à filial_id da URL), já que esta rota continua pública.
+    let filialParaConsulta = filial_id;
+    if (req.query.todas_filiais === 'true') {
+      const authHeader = req.headers.authorization || '';
+      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+      const superAdmin = await obterSuperAdminDoToken(token);
+      if (superAdmin) filialParaConsulta = null;
+    }
+
     const { data, error } = await supabase.rpc('buscar_conversas_atendimento', {
-      p_filial_id: filial_id,
+      p_filial_id: filialParaConsulta,
       p_funcionario_id: funcionario_id || null,
       p_status: status || null,
       p_limite: parseInt(limite),

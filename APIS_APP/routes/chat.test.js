@@ -360,3 +360,48 @@ test('cliente existe mas esta inativo: continua bloqueado, sem provisionar de no
   expect(res.body.success).toBe(false);
   expect(insert).not.toHaveBeenCalled();
 });
+
+describe('GET /conversations/attendance/:filial_id - todas_filiais (dono vê tudo)', () => {
+  it('sem todas_filiais, consulta normalmente só a filial da URL', async () => {
+    const rpc = jest.fn().mockResolvedValue({ data: [], error: null });
+    const supabaseMock = { from: () => ({}), rpc, auth: { getUser: jest.fn() } };
+    const app = appComChatRouter(supabaseMock);
+
+    await request(app).get('/api/chat/conversations/attendance/f1');
+
+    expect(rpc).toHaveBeenCalledWith('buscar_conversas_atendimento', expect.objectContaining({ p_filial_id: 'f1' }));
+  });
+
+  it('com todas_filiais=true mas sem token válido de super_admin, continua restrito à filial da URL', async () => {
+    const rpc = jest.fn().mockResolvedValue({ data: [], error: null });
+    const getUser = jest.fn().mockResolvedValue({ data: { user: null }, error: { message: 'invalid' } });
+    const supabaseMock = { from: () => ({}), rpc, auth: { getUser } };
+    const app = appComChatRouter(supabaseMock);
+
+    await request(app)
+      .get('/api/chat/conversations/attendance/f1?todas_filiais=true')
+      .set('Authorization', 'Bearer tok-invalido');
+
+    expect(rpc).toHaveBeenCalledWith('buscar_conversas_atendimento', expect.objectContaining({ p_filial_id: 'f1' }));
+  });
+
+  it('com todas_filiais=true e token de super_admin de verdade, consulta todas as filiais (p_filial_id null)', async () => {
+    const rpc = jest.fn().mockResolvedValue({ data: [], error: null });
+    const getUser = jest.fn().mockResolvedValue({ data: { user: { id: 'auth-super' } }, error: null });
+    const chainEq = (resultado) => {
+      const node = { eq: () => node, single: async () => resultado };
+      return node;
+    };
+    const from = jest.fn().mockReturnValue({
+      select: () => chainEq({ data: { id: 'f-super', role: 'super_admin', ativo: true, organizacao_id: 'matriz-master' }, error: null }),
+    });
+    const supabaseMock = { from, rpc, auth: { getUser } };
+    const app = appComChatRouter(supabaseMock);
+
+    await request(app)
+      .get('/api/chat/conversations/attendance/f1?todas_filiais=true')
+      .set('Authorization', 'Bearer tok-valido');
+
+    expect(rpc).toHaveBeenCalledWith('buscar_conversas_atendimento', expect.objectContaining({ p_filial_id: null }));
+  });
+});
