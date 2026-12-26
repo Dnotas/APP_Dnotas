@@ -267,11 +267,23 @@ function chatConversationsSemConversaAberta() {
   return {
     select: () => ({
       eq: () => ({
-        neq: () => ({
-          order: () => ({
-            limit: () => ({
-              maybeSingle: async () => ({ data: null, error: null }),
-            }),
+        order: () => ({
+          limit: () => ({
+            maybeSingle: async () => ({ data: null, error: null }),
+          }),
+        }),
+      }),
+    }),
+  };
+}
+
+function chatConversationsComConversaExistente(conversa) {
+  return {
+    select: () => ({
+      eq: () => ({
+        order: () => ({
+          limit: () => ({
+            maybeSingle: async () => ({ data: conversa, error: null }),
           }),
         }),
       }),
@@ -285,19 +297,7 @@ test('cliente ja tem conversa aberta ou em atendimento: reaproveita em vez de cr
   const supabaseMock = {
     from: (table) => {
       if (table === 'chat_conversations') {
-        return {
-          select: () => ({
-            eq: () => ({
-              neq: () => ({
-                order: () => ({
-                  limit: () => ({
-                    maybeSingle: async () => ({ data: { id: 'conv-aberta-1', status: 'em_atendimento' }, error: null }),
-                  }),
-                }),
-              }),
-            }),
-          }),
-        };
+        return chatConversationsComConversaExistente({ id: 'conv-aberta-1', status: 'em_atendimento' });
       }
       clientesConsultado(table);
       return {};
@@ -313,6 +313,32 @@ test('cliente ja tem conversa aberta ou em atendimento: reaproveita em vez de cr
   expect(res.body.success).toBe(true);
   expect(res.body.data.conversa_id).toBe('conv-aberta-1');
   expect(res.body.data.status).toBe('em_atendimento');
+  expect(rpc).not.toHaveBeenCalled();
+  expect(clientesConsultado).not.toHaveBeenCalledWith('clientes');
+});
+
+test('cliente ja tem conversa finalizada: reaproveita a mesma tambem (um cliente so tem um chat, igual whatsapp)', async () => {
+  const rpc = jest.fn();
+  const clientesConsultado = jest.fn();
+  const supabaseMock = {
+    from: (table) => {
+      if (table === 'chat_conversations') {
+        return chatConversationsComConversaExistente({ id: 'conv-finalizada-1', status: 'finalizado' });
+      }
+      clientesConsultado(table);
+      return {};
+    },
+    rpc,
+  };
+  const app = appComChatRouter(supabaseMock);
+  const res = await request(app)
+    .post('/api/chat/conversations/start')
+    .send({ cliente_cnpj: '123', titulo: 'Suporte' });
+
+  expect(res.status).toBe(200);
+  expect(res.body.success).toBe(true);
+  expect(res.body.data.conversa_id).toBe('conv-finalizada-1');
+  expect(res.body.data.status).toBe('finalizado');
   expect(rpc).not.toHaveBeenCalled();
   expect(clientesConsultado).not.toHaveBeenCalledWith('clientes');
 });

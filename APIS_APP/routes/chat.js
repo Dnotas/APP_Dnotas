@@ -82,14 +82,17 @@ router.post('/conversations/start', async (req, res) => {
       });
     }
 
-    // Já existe conversa aberta ou em atendimento pra esse CNPJ? Reaproveita
-    // em vez de criar outra — sem essa checagem, cada entrada no chat do app
-    // virava um chamado novo (um cliente chegou a acumular 11 conversas).
+    // Cliente já tem alguma conversa, mesmo finalizada? Reaproveita sempre a
+    // mesma em vez de criar outra — um cliente só tem UM chat, igual
+    // WhatsApp (um chegou a acumular 11 conversas antes desse fix). Reabrir
+    // uma finalizada é seguro: enviar_mensagem_chat já reabre o status
+    // sozinho quando o cliente manda mensagem nela (sql/15_fix_mensagem_
+    // cliente_nao_atualiza_conversa.sql), então ela volta pra fila do
+    // atendente normalmente.
     const { data: conversaExistente } = await supabase
       .from('chat_conversations')
       .select('id, status')
       .eq('cliente_cnpj', cliente_cnpj)
-      .neq('status', 'finalizado')
       .order('data_inicio', { ascending: false })
       .limit(1)
       .maybeSingle();
