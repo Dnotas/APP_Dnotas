@@ -354,7 +354,12 @@ router.post('/conversations/:conversa_id/assume', async (req, res) => {
       });
     }
 
-    const { data, error } = await supabase.rpc('assumir_atendimento', {
+    // assumir_atendimento dá UPDATE em funcionarios (contador de conversas
+    // ativas) por dentro — desde que a escrita em funcionarios foi travada
+    // pra só o backend (sql/16_dono_todas_filiais_e_contagem_chamados.sql),
+    // chamar essa RPC com a chave anon quebra com "permission denied for
+    // table funcionarios" (achado testando o botão Assumir ao vivo).
+    const { data, error } = await supabaseAdmin.rpc('assumir_atendimento', {
       p_conversa_id: conversa_id,
       p_funcionario_id: funcionario_id,
       p_funcionario_nome: funcionario_nome
@@ -516,7 +521,9 @@ router.post('/conversations/:conversa_id/finalize', async (req, res) => {
       });
     }
 
-    const { data, error } = await supabase.rpc('finalizar_conversa', {
+    // Mesmo motivo do assumir_atendimento acima: finalizar_conversa também
+    // dá UPDATE em funcionarios por dentro.
+    const { data, error } = await supabaseAdmin.rpc('finalizar_conversa', {
       p_conversa_id: conversa_id,
       p_funcionario_id: funcionario_id,
       p_mensagem_final: mensagem_final || null
