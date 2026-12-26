@@ -15,6 +15,44 @@ const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_ANON_KEY;
 const supabase = createClient(supabaseUrl, supabaseKey);
 
+// Mesmo valor fixo usado no SITE (ChatView.vue) pra mapear a matriz pra um
+// filial_id de verdade nas conversas — a matriz não tem organizacao_id em
+// formato de UUID (é a string 'matriz-master'), mas chat_conversations.
+// filial_id é UUID.
+const MATRIZ_FILIAL_ID = '11111111-1111-1111-1111-111111111111';
+
+// Usado depois de verificarFuncionario em rotas que agem sobre UMA conversa
+// específica (assumir/finalizar) — confere que a conversa é da mesma filial
+// do funcionário (dono/super_admin vê tudo, igual ao resto do sistema).
+// Sem isso, qualquer funcionário de QUALQUER filial podia assumir/finalizar
+// a conversa de outra filial só sabendo o conversa_id (achado em revisão de
+// segurança depois do fix de identidade acima).
+async function verificarAcessoConversa(req, res, next) {
+  const { conversa_id } = req.params;
+
+  const { data: conversa, error } = await supabaseAdmin
+    .from('chat_conversations')
+    .select('filial_id')
+    .eq('id', conversa_id)
+    .single();
+
+  if (error || !conversa) {
+    return res.status(404).json({ success: false, error: 'Conversa não encontrada' });
+  }
+
+  const filialDoFuncionario = req.funcionario.organizacao_id === 'matriz-master'
+    ? MATRIZ_FILIAL_ID
+    : req.funcionario.organizacao_id;
+
+  const podeAcessar = req.funcionario.role === 'super_admin' || conversa.filial_id === filialDoFuncionario;
+
+  if (!podeAcessar) {
+    return res.status(404).json({ success: false, error: 'Conversa não encontrada' });
+  }
+
+  next();
+}
+
 // Configuração do multer para upload de arquivos
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
@@ -342,7 +380,7 @@ router.get('/conversations/attendance/:filial_id', async (req, res) => {
 });
 
 // 6. ASSUMIR ATENDIMENTO
-router.post('/conversations/:conversa_id/assume', verificarFuncionario, async (req, res) => {
+router.post('/conversations/:conversa_id/assume', verificarFuncionario, verificarAcessoConversa, async (req, res) => {
   try {
     const { conversa_id } = req.params;
 
@@ -507,7 +545,7 @@ router.post('/messages/read-staff/:conversa_id', async (req, res) => {
 });
 
 // 9. FINALIZAR CONVERSA
-router.post('/conversations/:conversa_id/finalize', verificarFuncionario, async (req, res) => {
+router.post('/conversations/:conversa_id/finalize', verificarFuncionario, verificarAcessoConversa, async (req, res) => {
   try {
     const { conversa_id } = req.params;
     const { mensagem_final } = req.body;

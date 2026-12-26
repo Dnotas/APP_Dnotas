@@ -411,11 +411,15 @@ function chainEqSingle(resultado) {
   return node;
 }
 
-function funcionarioLogadoMock(funcionario, authUserId = 'auth-1') {
+// Primeira chamada de .from() é sempre a de verificarFuncionario (busca o
+// funcionário pelo token); a segunda é a de verificarAcessoConversa (busca
+// o filial_id da conversa) — mockReturnValueOnce encadeado, na ordem certa.
+function funcionarioLogadoMock(funcionario, conversa, authUserId = 'auth-1') {
   const getUser = jest.fn().mockResolvedValue({ data: { user: { id: authUserId } }, error: null });
-  const from = jest.fn().mockReturnValue({
-    select: () => chainEqSingle({ data: funcionario, error: null }),
-  });
+  const from = jest
+    .fn()
+    .mockReturnValueOnce({ select: () => chainEqSingle({ data: funcionario, error: null }) })
+    .mockReturnValueOnce({ select: () => chainEqSingle({ data: conversa, error: null }) });
   return { from, auth: { getUser } };
 }
 
@@ -433,7 +437,10 @@ describe('POST /conversations/:conversa_id/assume', () => {
   it('usa a identidade do token, ignorando funcionario_id/nome do corpo (evita se passar por outro funcionário)', async () => {
     const rpc = jest.fn().mockResolvedValue({ data: true, error: null });
     const supabaseMock = {
-      ...funcionarioLogadoMock({ id: 'f-real', nome: 'Funcionário Real', role: 'operator', ativo: true, organizacao_id: 'org-1' }),
+      ...funcionarioLogadoMock(
+        { id: 'f-real', nome: 'Funcionário Real', role: 'operator', ativo: true, organizacao_id: 'org-1' },
+        { filial_id: 'org-1' }
+      ),
       rpc,
     };
     const app = appComChatRouter(supabaseMock);
@@ -449,6 +456,46 @@ describe('POST /conversations/:conversa_id/assume', () => {
       p_funcionario_id: 'f-real',
       p_funcionario_nome: 'Funcionário Real',
     });
+  });
+
+  it('bloqueia (404) funcionário de uma filial tentando assumir conversa de outra filial', async () => {
+    const rpc = jest.fn().mockResolvedValue({ data: true, error: null });
+    const supabaseMock = {
+      ...funcionarioLogadoMock(
+        { id: 'f-filial-a', nome: 'Da Filial A', role: 'operator', ativo: true, organizacao_id: 'filial-a' },
+        { filial_id: 'filial-b' }
+      ),
+      rpc,
+    };
+    const app = appComChatRouter(supabaseMock);
+
+    const res = await request(app)
+      .post('/api/chat/conversations/c1/assume')
+      .set('Authorization', 'Bearer tok-valido')
+      .send({});
+
+    expect(res.status).toBe(404);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('super_admin (dono) consegue assumir conversa de qualquer filial', async () => {
+    const rpc = jest.fn().mockResolvedValue({ data: true, error: null });
+    const supabaseMock = {
+      ...funcionarioLogadoMock(
+        { id: 'f-dono', nome: 'Dono', role: 'super_admin', ativo: true, organizacao_id: 'matriz-master' },
+        { filial_id: 'filial-qualquer' }
+      ),
+      rpc,
+    };
+    const app = appComChatRouter(supabaseMock);
+
+    const res = await request(app)
+      .post('/api/chat/conversations/c1/assume')
+      .set('Authorization', 'Bearer tok-valido')
+      .send({});
+
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalled();
   });
 });
 
@@ -466,7 +513,10 @@ describe('POST /conversations/:conversa_id/finalize', () => {
   it('usa a identidade do token, ignorando funcionario_id do corpo', async () => {
     const rpc = jest.fn().mockResolvedValue({ data: true, error: null });
     const supabaseMock = {
-      ...funcionarioLogadoMock({ id: 'f-real', nome: 'Funcionário Real', role: 'operator', ativo: true, organizacao_id: 'org-1' }),
+      ...funcionarioLogadoMock(
+        { id: 'f-real', nome: 'Funcionário Real', role: 'operator', ativo: true, organizacao_id: 'org-1' },
+        { filial_id: 'org-1' }
+      ),
       rpc,
     };
     const app = appComChatRouter(supabaseMock);
@@ -482,5 +532,45 @@ describe('POST /conversations/:conversa_id/finalize', () => {
       p_funcionario_id: 'f-real',
       p_mensagem_final: 'tchau',
     });
+  });
+
+  it('bloqueia (404) funcionário de uma filial tentando finalizar conversa de outra filial', async () => {
+    const rpc = jest.fn().mockResolvedValue({ data: true, error: null });
+    const supabaseMock = {
+      ...funcionarioLogadoMock(
+        { id: 'f-filial-a', nome: 'Da Filial A', role: 'operator', ativo: true, organizacao_id: 'filial-a' },
+        { filial_id: 'filial-b' }
+      ),
+      rpc,
+    };
+    const app = appComChatRouter(supabaseMock);
+
+    const res = await request(app)
+      .post('/api/chat/conversations/c1/finalize')
+      .set('Authorization', 'Bearer tok-valido')
+      .send({});
+
+    expect(res.status).toBe(404);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('matriz (organizacao_id matriz-master) acessa conversa cujo filial_id é o fixo da matriz', async () => {
+    const rpc = jest.fn().mockResolvedValue({ data: true, error: null });
+    const supabaseMock = {
+      ...funcionarioLogadoMock(
+        { id: 'f-matriz', nome: 'Da Matriz', role: 'admin', ativo: true, organizacao_id: 'matriz-master' },
+        { filial_id: '11111111-1111-1111-1111-111111111111' }
+      ),
+      rpc,
+    };
+    const app = appComChatRouter(supabaseMock);
+
+    const res = await request(app)
+      .post('/api/chat/conversations/c1/finalize')
+      .set('Authorization', 'Bearer tok-valido')
+      .send({});
+
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalled();
   });
 });
