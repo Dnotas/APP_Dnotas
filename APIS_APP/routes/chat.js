@@ -82,6 +82,31 @@ router.post('/conversations/start', async (req, res) => {
       });
     }
 
+    // Já existe conversa aberta ou em atendimento pra esse CNPJ? Reaproveita
+    // em vez de criar outra — sem essa checagem, cada entrada no chat do app
+    // virava um chamado novo (um cliente chegou a acumular 11 conversas).
+    const { data: conversaExistente } = await supabase
+      .from('chat_conversations')
+      .select('id, status')
+      .eq('cliente_cnpj', cliente_cnpj)
+      .neq('status', 'finalizado')
+      .order('data_inicio', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (conversaExistente) {
+      return res.json({
+        success: true,
+        message: 'Conversa existente reaproveitada',
+        data: {
+          conversa_id: conversaExistente.id,
+          cliente_cnpj,
+          titulo,
+          status: conversaExistente.status
+        }
+      });
+    }
+
     // Verificar se cliente já existe na tabela legada `clientes`. Clientes
     // que só passaram pelo login do marketplace (NFE_MARKET) nunca ganham
     // uma linha aqui, então ausência de linha NÃO significa cliente inválido

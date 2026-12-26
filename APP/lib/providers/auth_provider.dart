@@ -82,6 +82,14 @@ class AuthProvider with ChangeNotifier implements AuthDestino {
             ? '✅ Sessão NFE_MARKET restaurada: ${_currentUser?.nomeEmpresa}'
             : 'ℹ️ Nenhum usuário logado');
       }
+
+      // Reabrir o app com sessão já ativa (sem passar por signIn) nunca
+      // registrava o token FCM atual no backend do chat — só o login
+      // explícito fazia isso. Deixava clientes.fcm_token desatualizado
+      // sempre que o app reabria com um token diferente do último login.
+      if (_currentUser?.cnpj != null) {
+        NotificationService.registerFCMToken(_currentUser!.cnpj);
+      }
     } catch (e) {
       print('❌ Erro ao inicializar AuthProvider: $e');
       _errorMessage = 'Erro ao inicializar: ${e.toString()}';
