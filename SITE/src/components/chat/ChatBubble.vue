@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import ReplyPreview from './ReplyPreview.vue';
 import AudioPlayer from './AudioPlayer.vue';
+import { ehImagem } from './tipoAnexo';
 
 interface Mensagem {
   id: string;
@@ -30,6 +32,16 @@ function formatarHora(iso?: string): string {
   if (!iso) return '';
   return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
+
+// Também aceita extensão de imagem mesmo com tipo_conteudo != 'imagem'
+// (mensagens mandadas antes desta correção, ou vindas pelo seletor
+// genérico de "Arquivo" em vez do botão de câmera).
+const ehImagemMsg = computed(
+  () =>
+    !!props.mensagem.arquivo_url &&
+    props.mensagem.tipo_conteudo !== 'audio' &&
+    (props.mensagem.tipo_conteudo === 'imagem' || ehImagem(props.mensagem.arquivo_url)),
+);
 </script>
 
 <template>
@@ -64,10 +76,21 @@ function formatarHora(iso?: string): string {
         v-if="props.mensagem.tipo_conteudo === 'audio' && props.mensagem.arquivo_url"
         :url="urlAbsolutaDoAnexo(props.mensagem.arquivo_url)"
       />
+      <a
+        v-else-if="ehImagemMsg"
+        :href="urlAbsolutaDoAnexo(props.mensagem.arquivo_url!)"
+        target="_blank"
+      >
+        <img
+          :src="urlAbsolutaDoAnexo(props.mensagem.arquivo_url!)"
+          :alt="props.mensagem.arquivo_nome || 'Foto'"
+          class="max-h-60 rounded"
+        />
+      </a>
       <p v-else class="text-sm whitespace-pre-wrap">{{ props.mensagem.conteudo }}</p>
 
       <div
-        v-if="props.mensagem.arquivo_url && props.mensagem.tipo_conteudo !== 'audio'"
+        v-if="props.mensagem.arquivo_url && props.mensagem.tipo_conteudo !== 'audio' && !ehImagemMsg"
         class="mt-2 p-2 bg-gray-100 rounded border"
         :class="props.mensagem.remetente_tipo !== 'cliente' ? 'bg-primary-500' : ''"
       >

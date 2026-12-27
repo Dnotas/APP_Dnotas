@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue';
 import ReplyPreview from './ReplyPreview.vue';
 import { useAudioRecorder } from '@/composables/useAudioRecorder';
+import { ehImagem } from './tipoAnexo';
 
 interface MensagemRespondida {
   id: string;
@@ -31,8 +32,52 @@ const texto = ref('');
 const arquivoSelecionado = ref<File | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const cameraInput = ref<HTMLInputElement | null>(null);
+const duracaoGravacao = ref(0);
+let cronometroId: ReturnType<typeof setInterval> | null = null;
 
-const { gravando, iniciar: iniciarGravacao, parar: pararGravacao } = useAudioRecorder();
+function iniciarCronometro() {
+  duracaoGravacao.value = 0;
+  if (cronometroId) clearInterval(cronometroId);
+  cronometroId = setInterval(() => {
+    duracaoGravacao.value += 1;
+  }, 1000);
+}
+
+function pararCronometro() {
+  if (cronometroId) clearInterval(cronometroId);
+  cronometroId = null;
+}
+
+function formatarDuracao(segundosTotais: number): string {
+  const minutos = Math.floor(segundosTotais / 60);
+  const segundos = (segundosTotais % 60).toString().padStart(2, '0');
+  return `${minutos}:${segundos}`;
+}
+
+function enviarAudio(blob: Blob | null) {
+  if (!blob) return;
+  emit('enviar', {
+    conteudo: '🎤 Áudio',
+    arquivo: blob,
+    tipoConteudo: 'audio',
+    respondeMensagemId: props.mensagemRespondida?.id,
+    aoConcluir: () => {},
+  });
+}
+
+const {
+  gravando,
+  iniciar: iniciarGravacao,
+  parar: pararGravacao,
+} = useAudioRecorder({
+  // Sem isso, o áudio gravado até o teto de 2 minutos era simplesmente
+  // perdido — o parar() automático do composable resolvia um Blob que
+  // ninguém escutava.
+  aoAtingirLimite: (blob) => {
+    pararCronometro();
+    enviarAudio(blob);
+  },
+});
 
 const podeEnviarTexto = computed(() => texto.value.trim().length > 0 || arquivoSelecionado.value !== null);
 
@@ -51,13 +96,18 @@ function removerArquivo() {
 
 function enviarTexto() {
   if (!podeEnviarTexto.value || props.enviando) return;
-  const conteudo = texto.value.trim() || arquivoSelecionado.value!.name;
+  const ehFoto = arquivoSelecionado.value !== null && ehImagem(arquivoSelecionado.value.name);
+  // Foto sem legenda digitada usa um texto fixo (a bolha nunca mostra
+  // legenda de foto, só a imagem — mesmo padrão do áudio) em vez do nome
+  // do arquivo, que apareceria sem motivo caso o backend algum dia exiba
+  // o campo conteudo em algum resumo/preview de lista.
+  const conteudo = texto.value.trim() || (ehFoto ? '📷 Foto' : arquivoSelecionado.value!.name);
   const textoEnviado = texto.value;
   const arquivoEnviado = arquivoSelecionado.value;
   emit('enviar', {
     conteudo,
     arquivo: arquivoEnviado ?? undefined,
-    tipoConteudo: arquivoEnviado ? 'arquivo' : 'texto',
+    tipoConteudo: !arquivoEnviado ? 'texto' : ehFoto ? 'imagem' : 'arquivo',
     respondeMensagemId: props.mensagemRespondida?.id,
     // Só limpa o campo quando o pai confirmar que o envio deu certo — se
     // limpar na hora (otimista) e a request falhar, o usuário perde o que
@@ -91,6 +141,7 @@ async function iniciarGravacaoDeAudio() {
     return;
   }
   iniciandoGravacao = false;
+  iniciarCronometro();
   if (pararAoIniciar) {
     pararAoIniciar = false;
     await pararGravacaoDeAudio();
@@ -103,16 +154,9 @@ async function pararGravacaoDeAudio() {
     return;
   }
   if (!gravando.value) return;
+  pararCronometro();
   const blob = await pararGravacao();
-  if (blob) {
-    emit('enviar', {
-      conteudo: '🎤 Áudio',
-      arquivo: blob,
-      tipoConteudo: 'audio',
-      respondeMensagemId: props.mensagemRespondida?.id,
-      aoConcluir: () => {},
-    });
-  }
+  enviarAudio(blob);
 }
 
 function inserirTexto(valor: string) {
@@ -175,20 +219,25 @@ defineExpose({ inserirTexto });
       >
         ➤
       </button>
-      <button
-        v-else
-        type="button"
-        class="p-3 rounded-full select-none"
-        :class="gravando ? 'bg-red-500 text-white' : 'bg-primary-600 text-white'"
-        title="Segure para gravar áudio"
-        @mousedown="iniciarGravacaoDeAudio"
-        @mouseup="pararGravacaoDeAudio"
-        @mouseleave="pararGravacaoDeAudio"
-        @touchstart.prevent="iniciarGravacaoDeAudio"
-        @touchend.prevent="pararGravacaoDeAudio"
-      >
-        {{ gravando ? '⏹' : '🎤' }}
-      </button>
+      <template v-else>
+        <span v-if="gravando" class="flex items-center space-x-1 text-sm text-red-500 select-none">
+          <span class="h-2 w-2 rounded-full bg-red-500"></span>
+          <span>{{ formatarDuracao(duracaoGravacao) }}</span>
+        </span>
+        <button
+          type="button"
+          class="p-3 rounded-full select-none"
+          :class="gravando ? 'bg-red-500 text-white' : 'bg-primary-600 text-white'"
+          title="Segure para gravar áudio"
+          @mousedown="iniciarGravacaoDeAudio"
+          @mouseup="pararGravacaoDeAudio"
+          @mouseleave="pararGravacaoDeAudio"
+          @touchstart.prevent="iniciarGravacaoDeAudio"
+          @touchend.prevent="pararGravacaoDeAudio"
+        >
+          {{ gravando ? '⏹' : '🎤' }}
+        </button>
+      </template>
     </form>
   </div>
 </template>

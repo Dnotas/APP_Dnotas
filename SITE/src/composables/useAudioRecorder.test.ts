@@ -15,6 +15,36 @@ describe('useAudioRecorder', () => {
     expect(gravando.value).toBe(false);
   });
 
+  it('ao atingir o teto de duração sozinho, entrega o áudio gravado até ali via aoAtingirLimite (antes ele se perdia, ninguém escutava o parar() automático)', async () => {
+    let aoReceberDados: ((evento: any) => void) | null = null;
+    let aoParar: (() => void) | null = null;
+    const gravadorFalso: any = {
+      mimeType: 'audio/webm',
+      state: 'inactive',
+      start: () => {},
+      stop() {
+        setTimeout(() => {
+          aoReceberDados?.({ data: new Blob(['ate-o-limite'], { type: 'audio/webm' }) });
+          aoParar?.();
+        }, 0);
+      },
+      set ondataavailable(fn: any) {
+        aoReceberDados = fn;
+      },
+      set onstop(fn: any) {
+        aoParar = fn;
+      },
+    };
+    const aoAtingirLimite = vi.fn();
+    const { iniciar } = useAudioRecorder({ duracaoMaximaMs: 10, criarGravador: () => gravadorFalso, aoAtingirLimite });
+    await iniciar();
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(aoAtingirLimite).toHaveBeenCalledTimes(1);
+    const blobRecebido = aoAtingirLimite.mock.calls[0][0] as Blob;
+    expect(blobRecebido.size).toBeGreaterThan(0);
+  });
+
   it('retorna o blob só depois que o gravador dispara dataavailable e depois stop (ordem real do MediaRecorder)', async () => {
     let aoReceberDados: ((evento: any) => void) | null = null;
     let aoParar: (() => void) | null = null;
