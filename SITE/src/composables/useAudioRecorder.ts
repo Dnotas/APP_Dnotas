@@ -5,6 +5,10 @@ const TETO_DURACAO_PRODUCAO_MS = 120000;
 interface Options {
   duracaoMaximaMs?: number;
   criarGravador?: () => MediaRecorder;
+  /** Chamado quando o teto de duração é atingido com o gravador ainda
+   * ativo (usuário ainda segurando o botão) — carrega o áudio já gravado
+   * até ali, pra quem ouve poder enviá-lo em vez de simplesmente perdê-lo. */
+  aoAtingirLimite?: (blob: Blob | null) => void;
 }
 
 export function useAudioRecorder(options: Options = {}) {
@@ -36,7 +40,7 @@ export function useAudioRecorder(options: Options = {}) {
     gravando.value = true;
 
     timeoutId = setTimeout(() => {
-      parar();
+      parar().then((blob) => options.aoAtingirLimite?.(blob));
     }, duracaoMaximaMs);
   }
 

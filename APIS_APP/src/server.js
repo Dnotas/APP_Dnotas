@@ -65,7 +65,16 @@ app.use(cors());
 app.use(express.json());
 
 // Servir arquivos estáticos do chat
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+app.use('/uploads', express.static(path.join(__dirname, '../uploads'), {
+  setHeaders: (res, filePath) => {
+    // mime-types mapeia .webm pra video/webm por padrão — o áudio gravado
+    // no navegador (MediaRecorder) é WebM/Opus e o <audio> de alguns
+    // navegadores recusa tocar um src servido como video/webm.
+    if (path.extname(filePath).toLowerCase() === '.webm') {
+      res.setHeader('Content-Type', 'audio/webm');
+    }
+  },
+}));
 
 // Rotas do webhook
 app.use('/api/webhook', webhookRoutes);
